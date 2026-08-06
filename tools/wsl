@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Dev helper (macOS side): run a command inside the Linux build host.
+#
+# The repo is edited on a Mac, but everything is built and run on Ubuntu 24.04
+# (WSL2 on a remote box, reached with the `minipc` CLI). This script snapshots
+# the working tree, ships it to the build host, and runs a command there.
+#
+#   tools/wsl '<bash command>'          sync tree, run in ~/chipsim/src
+#   tools/wsl --no-sync '<bash cmd>'    run without syncing first
+#   tools/wsl --root '<bash cmd>'       run as root (apt installs), no sync
+#   tools/wsl --pull <relpath>...       copy files/dirs from the build host back here
+#
+# On the build host:
+#   ~/chipsim/src    snapshot of this repo (never edit there; it is overwritten)
+#   ~/chipsim/work   third-party sources and all build output ($CHIPSIM_WORK)
+#
+# Not needed on a native Linux machine or in CI: there, run scripts/ directly.
+set -euo pipefail
+
+DISTRO=Ubuntu-24.04
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+WIN_STAGE='C:/SullaPortal/projects/chipsim/stage'
+WSL_STAGE='/mnt/c/SullaPortal/projects/chipsim/stage'
+export MINIPC_PROJECT=chipsim
+
+run_b64() { # $1 = user (or ""), $2 = script text
+  local b64 user_flag=""
+  b64=$(printf '%s' "$2" | base64 | tr -d '\n')
+  [ -n "$1" ] && user_flag="-u $1"
+  minipc run "wsl -d $DISTRO $user_flag -- bash -lc 'echo $b64 | base64 -d | bash'"
+}
+
+sync_tree() {
+  local tag="$$-$RANDOM" tmp
+  tmp=$(mktemp -t chipsim-src.XXXXXX)
+  (cd "$REPO" && git ls-files -co --exclude-standard -z | \
+     perl -0 -ne 'chomp; print "$_\0" if -e $_' | \
+     COPYFILE_DISABLE=1 tar --null -T - -cf "$tmp")
+  minipc run "New-Item -ItemType Directory -Force '$WIN_STAGE' | Out-Null" >/dev/null
+  minipc push "$tmp" "$WIN_STAGE/src-$tag.tar" >/dev/null
+  rm -f "$tmp"
+  run_b64 "" "
+set -e
+mkdir -p ~/chipsim/src ~/chipsim/work ~/chipsim/.stage
+exec 9>~/chipsim/.sync.lock; flock 9
+st=~/chipsim/.stage/$tag; rm -rf \$st; mkdir -p \$st
+tar -xf $WSL_STAGE/src-$tag.tar -C \$st 2>/dev/null
+rm -f $WSL_STAGE/src-$tag.tar
+rsync -a --delete --exclude /results/ --exclude /build/ \$st/ ~/chipsim/src/
+rm -rf \$st
+"
+}
+
+PREAMBLE='set -o pipefail; export CHIPSIM_WORK=$HOME/chipsim/work; cd ~/chipsim/src; '
+
+case "${1:-}" in
+  --pull)
+    shift
+    for rel in "$@"; do
+      tag="$$-$RANDOM"
+      run_b64 "" "set -e; mkdir -p $WSL_STAGE; cd ~/chipsim/src; tar -cf $WSL_STAGE/pull-$tag.tar '$rel'"
+      tmpd=$(mktemp -d -t chipsim-pull.XXXXXX)
+      minipc pull "$WIN_STAGE/pull-$tag.tar" "$tmpd/p.tar" >/dev/null
+      tar -xf "$tmpd/p.tar" -C "$REPO"
+      rm -rf "$tmpd"
+      minipc run "Remove-Item '$WIN_STAGE/pull-$tag.tar'" >/dev/null
+      echo "pulled $rel"
+    done ;;
+  --no-sync) shift; run_b64 "" "$PREAMBLE$1" ;;
+  --root)    shift; run_b64 "root" "$1" ;;
+  "")        echo "usage: tools/wsl [--no-sync|--root] '<cmd>' | --pull <path>..." >&2; exit 2 ;;
+  *)         sync_tree; run_b64 "" "$PREAMBLE$1" ;;
+esac

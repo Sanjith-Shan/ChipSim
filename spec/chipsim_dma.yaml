@@ -1,0 +1,192 @@
+# ChipSim DMA engine: machine-readable register map.
+#
+# Source of truth together with docs/REGISTERS.md (the prose). Every header, package, table and
+# decoder is generated from this file by tools/regmap; see tools/regmap/README.md for the schema.
+# After editing: python -m tools.regmap gen-all && python -m tools.regmap check-docs
+#
+# Bit ranges are strings "hi:lo" (quote them: YAML reads an unquoted 31:16 as a base-60 number)
+# or a single integer bit index.
+
+schema: 1
+
+block:
+  name: chipsim_dma
+  title: ChipSim DMA engine
+  spec_version: "1.0"
+  c_prefix: CSDMA
+  reg_width: 32
+  window_size: 0x1000
+
+# Block constants. Emitted as CSDMA_<name> (C), <name> (SV, Python).
+constants:
+  - {name: REG_SIZE, value: 0x1000, format: hex, description: Size of the register window in bytes}
+  - {name: NUM_CH, value: 4, description: Number of channels}
+  - {name: MAX_CHAIN, value: 256, description: Maximum descriptors in one chain (more is CHAIN_LEN)}
+  - {name: DESC_SIZE, value: 32, description: Descriptor size in bytes}
+  - {name: DESC_ALIGN, value: 32, description: Required descriptor address alignment in bytes}
+  - {name: ADDR_ALIGN, value: 8, description: Required src and dst alignment in bytes}
+  - {name: ADDR_BITS, value: 40, description: Physical address width of the bus master}
+  - {name: BUS_BYTES, value: 8, description: Bus master data width in bytes (one beat)}
+  - {name: MAX_BURST_LOG2, value: 4, description: Largest meaningful CH_CTRL.BURST value (16 beats)}
+  - {name: PAGE_SIZE, value: 4096, description: A chunk never crosses this boundary on either side}
+
+registers:
+  - name: ID
+    offset: 0x000
+    access: RO
+    reset: 0x43534D44
+    constant: true
+    description: ASCII "CSMD"
+
+  - name: VERSION
+    offset: 0x004
+    access: RO
+    reset: 0x00010000
+    constant: true
+    description: Spec version, major.minor
+    fields:
+      - {name: MAJOR, bits: "31:16", reset: 1, description: Major version}
+      - {name: MINOR, bits: "15:0", reset: 0, description: Minor version}
+
+  - name: CAPS
+    offset: 0x008
+    access: RO
+    reset: 0x08281004
+    constant: true
+    description: Capabilities
+    fields:
+      - {name: NUM_CH, bits: "3:0", reset: 4, description: Number of channels}
+      - {name: MAX_BURST, bits: "15:8", reset: 16, description: Largest burst in beats}
+      - {name: ADDR_BITS, bits: "23:16", reset: 40, description: Physical address width}
+      - {name: BUS_BYTES, bits: "31:24", reset: 8, description: Bus width in bytes}
+
+  - name: SOFT_RESET
+    offset: 0x00C
+    access: W1S
+    reset: 0
+    description: Soft reset
+    fields:
+      - {name: RST, bits: 0, description: Reset the block (section 6). Reads 0}
+
+  - name: IRQ_STATUS
+    offset: 0x010
+    access: W1C
+    reset: 0
+    c_name: IRQ
+    description: Interrupt status, one bit per channel in each group
+    fields:
+      - {name: DONE, bits: "3:0", per_channel: true, description: Chain completed on channel ch}
+      - {name: DESC, bits: "11:8", per_channel: true, description: Descriptor with IRQ completed on channel ch}
+      - {name: ERR, bits: "19:16", per_channel: true, description: Channel ch failed}
+
+  - name: IRQ_MASK
+    offset: 0x014
+    access: RW
+    reset: 0
+    same_layout_as: IRQ_STATUS
+    description: Interrupt enable. 1 = interrupt enabled
+
+  - {name: PERF_CYCLES_LO, offset: 0x020, access: RO, reset: 0, description: Low half of the 64-bit busy-cycle counter}
+  - {name: PERF_CYCLES_HI, offset: 0x024, access: RO, reset: 0, description: High half of the 64-bit busy-cycle counter}
+  - {name: PERF_BYTES_LO, offset: 0x028, access: RO, reset: 0, description: Low half of the 64-bit bytes-copied counter}
+  - {name: PERF_BYTES_HI, offset: 0x02C, access: RO, reset: 0, description: High half of the 64-bit bytes-copied counter}
+
+# One register template, instantiated per channel at base + n * stride.
+channels:
+  name: CH
+  base: 0x100
+  stride: 0x40
+  count: 4
+  registers:
+    - name: CH_CTRL
+      offset: 0x00
+      access: RW
+      reset: 0
+      description: Channel control
+      fields:
+        - {name: ENABLE, bits: 0, description: Gates START}
+        - {name: START, bits: 1, access: W1S, description: Start the chain at CH_DESC}
+        - {name: ABORT, bits: 2, access: W1S, description: Abort the running chain}
+        - {name: DESC_IRQ_ALL, bits: 4, description: "Raise DESC[ch] for every descriptor"}
+        - {name: BURST, bits: "10:8", description: log2 of the maximum burst length in beats}
+
+    - name: CH_STATUS
+      offset: 0x04
+      access: RO
+      reset: 0
+      description: Channel status
+      fields:
+        - {name: BUSY, bits: 0, description: Chain in progress}
+        - {name: DONE, bits: 1, description: Last chain completed}
+        - {name: ERROR, bits: 2, description: Last chain failed}
+        - {name: ERR_CODE, bits: "11:8", enum: ERR_CODE, c_name: CH_STATUS_ERR, description: Why the chain failed}
+
+    - {name: CH_DESC_LO, offset: 0x08, access: RW, reset: 0, description: "Head descriptor address, low 32 bits"}
+
+    - name: CH_DESC_HI
+      offset: 0x0C
+      access: RW
+      reset: 0
+      description: Head descriptor address, high 32 bits
+      fields:
+        - {name: ADDR, bits: "7:0", c_name: CH_DESC_HI, description: "Address bits [39:32] (ADDR_BITS = 40)"}
+
+    - {name: CH_CUR_DESC_LO, offset: 0x10, access: RO, reset: 0, description: "Address of the descriptor being processed, low 32 bits"}
+    - {name: CH_CUR_DESC_HI, offset: 0x14, access: RO, reset: 0, description: "Address of the descriptor being processed, high 32 bits"}
+    - {name: CH_BYTES_DONE, offset: 0x18, access: RO, reset: 0, description: Bytes copied since the last START (wraps at 2^32)}
+    - {name: CH_DESC_COUNT, offset: 0x1C, access: RO, reset: 0, description: Descriptors completed since the last START}
+
+enums:
+  ERR_CODE:
+    c_prefix: ERR
+    width: 4
+    values:
+      - {name: NONE, value: 0, description: no error}
+      - {name: DESC_BUSERR, value: 1, description: bus error while fetching a descriptor}
+      - {name: SRC_BUSERR, value: 2, description: bus error while reading source data}
+      - {name: DST_BUSERR, value: 3, description: bus error while writing destination data}
+      - {name: DESC_ALIGN, value: 4, description: descriptor address not 32-byte aligned}
+      - {name: ZERO_LEN, value: 5, description: descriptor len is 0}
+      - {name: CHAIN_LEN, value: 6, description: chain longer than 256 descriptors}
+      - {name: ABORTED, value: 7, description: software wrote ABORT}
+      - {name: ADDR_ALIGN, value: 8, description: descriptor src or dst not 8-byte aligned}
+
+# In-memory descriptor, little-endian. C offsets are CSDMA_DESC_<FIELD>.
+descriptor:
+  size: 32
+  align: 32
+  fields:
+    - {name: src, offset: 0x00, size: 8, description: Source address. Must be 8-byte aligned}
+    - {name: dst, offset: 0x08, size: 8, description: Destination address. Must be 8-byte aligned}
+    - {name: len, offset: 0x10, size: 4, description: Bytes to copy. Any non-zero value}
+    - name: flags
+      offset: 0x14
+      size: 4
+      description: Descriptor flags. Bits [31:2] are reserved and ignored
+      bits:
+        - {name: LAST, bits: 0, c_name: DESC_F_LAST, description: Final descriptor of the chain}
+        - {name: IRQ, bits: 1, c_name: DESC_F_IRQ, description: "Raise DESC[ch] when this descriptor completes"}
+    - {name: next, offset: 0x18, size: 8, description: Address of the next descriptor. Ignored when LAST is set}
+
+# Section 5. `parameter: true` marks a model parameter; its C name gets a _DEFAULT suffix.
+timing:
+  - {name: CLK_PERIOD_NS, value: 10, description: Bus clock period (100 MHz)}
+  - {name: LAT_RD, value: 2, parameter: true, description: Cycles from a read burst's request to its first beat}
+  - {name: LAT_WR, value: 2, parameter: true, description: Cycles of write-burst overhead (address and response)}
+  - {name: T_DEC, value: 2, description: Cycles to decode a fetched descriptor}
+  - {name: FETCH_BEATS, value: 4, description: Beats in a descriptor fetch}
+
+platform:
+  # QEMU virt integration (section 8)
+  virt:
+    - {name: VIRT_BASE, value: 0x0B000000, format: hex, description: Register window base address}
+    - {name: VIRT_SIZE, value: 0x1000, format: hex, description: Register window size}
+    - {name: VIRT_SPI_BASE, value: 12, description: "SPIs 12..15, channel n = base + n, level-high"}
+    - {name: COMPATIBLE, value: "chipsim,dma-1.0", description: Device-tree compatible}
+    - {name: VIRT_DMA_CELLS, value: 1, description: "#dma-cells (channel number)"}
+  # Vector platform used by the cross-check
+  vector:
+    - {name: VEC_RAM_BASE, value: 0x40000000, format: hex, description: Vector-platform RAM base}
+    - {name: VEC_RAM_SIZE, value: 0x08000000, format: hex, description: Vector-platform RAM size (128 MiB)}
+    - {name: VEC_FAULT_BASE, value: 0x80000000, format: hex, description: Window guaranteed to bus-error}
+    - {name: VEC_FAULT_SIZE, value: 0x10000000, format: hex, description: Size of the faulting window}

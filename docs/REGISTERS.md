@@ -28,13 +28,14 @@ reject them (bus error) and no test may use them.
 
 ## 2. Register map
 
-All offsets are from the base of the register window. Any offset not listed is RAZ/WI.
+All offsets are from the base of the register window. Any offset not listed is RAZ/WI, and so
+is every bit of a listed register that is not part of a named field.
 
 ### 2.1 Global registers
 
 | Offset | Name | Access | Reset | Description |
 |---|---|---|---|---|
-| 0x000 | `ID` | RO | 0x43534D44 | ASCII "CSMD" |
+| 0x000 | `ID` | RO | 0x43534D44 | ASCII "CSMD", most significant byte first ('C' is bits [31:24]) |
 | 0x004 | `VERSION` | RO | 0x00010000 | [31:16] major = 1, [15:0] minor = 0 |
 | 0x008 | `CAPS` | RO | 0x08281004 | [3:0] `NUM_CH` = 4; [15:8] `MAX_BURST` = 16 beats; [23:16] `ADDR_BITS` = 40; [31:24] `BUS_BYTES` = 8 |
 | 0x00C | `SOFT_RESET` | W1S | 0 | [0] `RST`: writing 1 resets the whole block (section 6). Reads 0 |
@@ -101,8 +102,9 @@ Channel `n` (0..3) lives at `0x100 + n * 0x40`. Offsets below are relative to th
 | 0x14 | `flags` | 4 | [0] `LAST`: final descriptor of the chain. [1] `IRQ`: raise `DESC[ch]` when this descriptor completes. Bits [31:2] are reserved and ignored |
 | 0x18 | `next` | 8 | Address of the next descriptor. Ignored when `LAST` is set |
 
-Address bits above `ADDR_BITS` (40) in `src`, `dst`, `next` and the head pointer must be zero.
-If they are not, the access is a bus error on that address.
+Address bits above `ADDR_BITS` (40) in `src`, `dst` and `next` must be zero. If they are not,
+the access is a bus error on that address. (The head pointer cannot have such bits: they are
+RAZ/WI in `CH_DESC_HI`.)
 
 ## 4. Operation
 
@@ -281,3 +283,6 @@ model must follow this spec exactly. Injection is never used in the cross-check.
 ## Changelog
 
 - 1.0 (2026-12-04): first version.
+- 1.0, clarifications only (2026-12-04): byte order of the `ID` string, unnamed bits are
+  RAZ/WI, the high-address-bit rule cannot apply to the head pointer. Found while writing the
+  machine-readable register map.

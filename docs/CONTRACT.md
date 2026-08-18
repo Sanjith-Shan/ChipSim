@@ -74,9 +74,12 @@ MF <addr> <len> <seed>    fill memory with the PRNG stream below
 MR <addr> <len>           read memory, report the FNV-1a 64 hash (and the bytes if len <= 64)
 ADV <ns>                  advance simulated time by ns
 WAIT <mask> <timeout_ns>  advance time until any irq line in mask (bit n = channel n) is high,
-                          or until timeout_ns has elapsed. If a line is already high, returns at once
+                          or until timeout_ns has elapsed. If a line is already high, returns at once.
+                          The result's "lines" is the set of irq lines that are high, ANDed with mask
 END
 ```
+
+A `--param` on the runner command line overrides a `P` line in the vector.
 
 Time model: the vector owns simulated time. `W`, `R`, `MW`, `MF`, `MR` take zero vector time.
 `ADV` and `WAIT` are the only ops that move time. Runners that cannot do zero-time register
@@ -85,7 +88,8 @@ their own timestamps truthfully.
 
 Vector rules (the compiler enforces what it can, the generator enforces all):
 - Memory ops touch only vector-platform RAM (`0x4000_0000`, 128 MiB).
-- `MR` is only issued when the result is defined by the spec (REGISTERS.md 4.4).
+- `MR` is only issued when the result is defined by the spec (REGISTERS.md 4.5). In particular,
+  never over the destination of a chunk that was in flight at an abort or reset.
 - Vectors end idle: every channel not `BUSY`.
 
 ### PRNG for `MF`

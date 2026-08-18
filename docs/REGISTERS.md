@@ -68,8 +68,8 @@ Channel `n` (0..3) lives at `0x100 + n * 0x40`. Offsets below are relative to th
 - A single write may set several bits. They are applied in this order: `ENABLE`, `DESC_IRQ_ALL`
   and `BURST` are stored first, then `ABORT` is evaluated, then `START`.
 - `BURST` is log2 of the maximum burst length in beats: 0..4 give 1, 2, 4, 8, 16 beats. Values
-  5..7 are stored as written and behave as 4. The value used by a transfer is sampled at each
-  descriptor fetch.
+  5..7 are stored as written and behave as 4. The value used for a descriptor's chunks is
+  sampled at the instant that descriptor's fetch begins.
 - `START` is honoured only if `ENABLE` is 1 (after this write) and `BUSY` is 0 (after `ABORT`
   in this same write has been applied). Otherwise it is ignored silently.
 - `ABORT` is honoured only if `BUSY` is 1. Otherwise it is ignored silently.
@@ -160,10 +160,23 @@ set at the same instant.
 
 An honoured `ABORT` takes effect at the instant of the register write:
 - Chunks that completed at or before that instant stay written and counted.
-- The in-flight chunk, if any, is discarded and writes nothing.
+- The in-flight chunk, if any, is not counted. If its write burst had already begun, its
+  destination bytes are **undefined**: each byte holds either its old value or the new one. A
+  bus cannot recall beats the memory has already accepted. If the write burst had not begun,
+  nothing is written.
 - The channel fails with `ABORTED` (so `ERR[n]` is raised).
 
-### 4.4 What software must not rely on
+### 4.4 Events and register accesses at the same instant
+
+When an internal event (a chunk completing, a chain finishing, an error) and a register access
+fall on the same instant, the internal event is applied first. So:
+- A read at that instant sees the state after the event.
+- An `ABORT` written at the instant the chain finishes is ignored, because `BUSY` is already 0.
+- An `ABORT` and `START` in one write abort the running chain and start a new one.
+- **Set wins over clear.** A W1C write to `IRQ_STATUS` does not clear a bit that the hardware
+  set at that same instant. No interrupt can be lost to a racing acknowledge.
+
+### 4.5 What software must not rely on
 
 These are deliberately left open so a fast functional model and a timed model can both be
 correct. Tests and vectors must not depend on them.
@@ -171,6 +184,8 @@ correct. Tests and vectors must not depend on them.
 - **Destination contents before completion.** The bytes of a descriptor's destination are
   only guaranteed once that descriptor's completion is visible in a register
   (`CH_DESC_COUNT`, `CH_STATUS`, `IRQ_STATUS`) or after the channel leaves `BUSY`.
+- **The in-flight chunk after an abort or reset.** Its destination bytes are undefined (4.3,
+  section 6).
 - **Interleaving between channels.** When two channels are busy at once, the relative order of
   their chunks is not defined. Concurrent channels must not touch the same memory, including
   each other's descriptors.
@@ -191,7 +206,7 @@ Timing is part of the spec. It is expressed in bus clock cycles.
 | `FETCH_BEATS` | 4 | Beats in a descriptor fetch |
 
 `LAT_RD` and `LAT_WR` are properties of the bus and memory, so they are model parameters, not
-registers. Every model accepts them as parameters.
+registers. Every model accepts them as parameters. Both must be at least 1.
 
 ### 5.1 Reference timing (one channel busy)
 
@@ -244,7 +259,8 @@ timing result.
 ## 6. Reset
 
 Hardware reset and `SOFT_RESET.RST` do the same thing:
-- Every channel stops at once. In-flight chunks are discarded.
+- Every channel stops at once. In-flight chunks are treated as in an abort (4.3): not counted,
+  destination bytes undefined if the write burst had begun.
 - Every register returns to its reset value, including `IRQ_STATUS`, `IRQ_MASK` and the
   `PERF_*` counters. All interrupt lines go low.
 - The round-robin pointer returns to channel 0.
@@ -286,3 +302,7 @@ model must follow this spec exactly. Injection is never used in the cross-check.
 - 1.0, clarifications only (2026-12-04): byte order of the `ID` string, unnamed bits are
   RAZ/WI, the high-address-bit rule cannot apply to the head pointer. Found while writing the
   machine-readable register map.
+- 1.0, clarifications (2026-12-04), found while writing the RTL: same-instant ordering and
+  set-wins for W1C (new 4.4), the in-flight chunk's destination is undefined after abort or
+  reset (was "writes nothing", which a real bus cannot guarantee), `BURST` sampling point,
+  `LAT_RD`/`LAT_WR` >= 1. Old section 4.4 is now 4.5.

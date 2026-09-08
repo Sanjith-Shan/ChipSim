@@ -1,0 +1,21 @@
+# One 64-byte copy on channel 0, BURST = 4 (one chunk of 8 beats).
+# Reference timing (REGISTERS.md 5.1): (2 + 4) + 2 + (2 + 2 + 2 * 8) = 28 cycles = 280 ns.
+P lat_rd 0x2
+P lat_wr 0x2
+MF 0x40010000 0x40 0x1
+MW 0x40001000 0000014000000000000002400000000040000000010000000000000000000000
+W 0x14 0x1
+W 0x108 0x40001000
+W 0x100 0x403
+R 0x104
+WAIT 0x1 1000
+R 0x104
+R 0x118
+R 0x11c
+R 0x20
+R 0x28
+MR 0x40020000 0x40
+# a W1C at the instant the bit was set would lose (4.4): acknowledge later
+ADV 10
+W 0x10 0x1
+END

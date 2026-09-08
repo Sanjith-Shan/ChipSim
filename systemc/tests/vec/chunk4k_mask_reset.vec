@@ -1,0 +1,29 @@
+# 100 bytes from 24 bytes below a page boundary: chunks of 24 then 76 bytes,
+# 8 + (4 + 6) + (4 + 20) = 42 cycles. The interrupt is masked until 480 ns.
+MF 0x40010fe8 0x64 0x5
+MW 0x40001000 e80f014000000000080002400000000064000000010000000000000000000000
+W 0x108 0x40001000
+W 0x100 0x403
+ADV 180
+R 0x118
+ADV 300
+R 0x10
+R 0x104
+W 0x14 0x1
+ADV 20
+W 0x10 0x1
+MR 0x40020008 0x64
+# Again with BURST = 0, then SOFT_RESET in the middle. Every destination byte already
+# holds its final value, so the result is defined even for the in-flight chunk (4.3).
+W 0x14 0x1
+W 0x100 0x3
+ADV 100
+W 0xc 0x1
+R 0x104
+R 0x14
+R 0x20
+R 0x100
+ADV 1000
+R 0x118
+MR 0x40020008 0x64
+END

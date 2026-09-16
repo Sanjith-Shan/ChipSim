@@ -1,0 +1,59 @@
+title: All four channels busy at once, two of them failing - only timing-independent results asserted
+spec: "4.5, 5.2, 4.2"
+profile: contended
+let: {D: 0x40000000, S: 0x40100000, T: 0x40200000, TAIL: 0x47FFFF00}
+# Channel n owns D + n*0x1000 (descriptors), S + n*0x10000 (source), T + n*0x10000 (dest).
+# ch2 ends in ZERO_LEN on its second descriptor; ch3's source runs off the end of RAM after
+# 256 bytes (SRC_BUSERR). Both final states are independent of bus interleaving.
+ops:
+  - fill: {addr: S, len: 0x800, seed: 300}
+  - fill: {addr: S + 0x10000, len: 0x800, seed: 301}
+  - fill: {addr: S + 0x20000, len: 0x800, seed: 302}
+  - fill: {addr: TAIL, len: 0x100, seed: 303}
+  - descriptors: {base: D, chain: [{src: S, dst: T, len: 0x800}]}
+  - descriptors:
+      base: D + 0x1000
+      chain:
+        - {src: S + 0x10000, dst: T + 0x10000, len: 300, irq: 1}
+        - {src: S + 0x10200, dst: T + 0x10200, len: 512, irq: 1}
+        - {src: S + 0x10600, dst: T + 0x10600, len: 24}
+  - descriptors:
+      base: D + 0x2000
+      chain:
+        - {src: S + 0x20000, dst: T + 0x20000, len: 256}
+        - {src: S + 0x20100, dst: T + 0x20100, len: 0}
+  - descriptors: {base: D + 0x3000, chain: [{src: TAIL, dst: T + 0x30000, len: 512}]}
+  - write: {IRQ_MASK: {DONE: [0, 1, 2, 3], ERR: [0, 1, 2, 3]}}
+  - write: {CH0.CH_DESC_LO: D, CH1.CH_DESC_LO: D + 0x1000, CH2.CH_DESC_LO: D + 0x2000,
+            CH3.CH_DESC_LO: D + 0x3000}
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 1},
+            CH2.CH_CTRL: {ENABLE: 1, START: 1, BURST: 3}, CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 1000000, expect_timeout: false}
+  - wait_irq: {ch: 1, timeout: 1000000, expect_timeout: false}
+  - wait_irq: {ch: 2, timeout: 1000000, expect_timeout: false}
+  - wait_irq: {ch: 3, timeout: 1000000, expect_timeout: false}
+  - check:
+      CH0.CH_STATUS: 0x2
+      CH0.CH_BYTES_DONE: 0x800
+      CH1.CH_STATUS: 0x2
+      CH1.CH_BYTES_DONE: 836
+      CH1.CH_DESC_COUNT: 3
+      CH2.CH_STATUS: 0x504
+      CH2.CH_BYTES_DONE: 256
+      CH2.CH_DESC_COUNT: 1
+      CH2.CH_CUR_DESC_LO: D + 0x2020
+      CH3.CH_STATUS: 0x204
+      CH3.CH_BYTES_DONE: 256
+      CH3.CH_DESC_COUNT: 0
+      IRQ_STATUS: {DONE: [0, 1], DESC: [1], ERR: [2, 3]}
+      PERF_BYTES_LO: 3396
+  - read: PERF_CYCLES_LO
+    timing_dependent: true
+  - read_mem: {addr: T, len: 0x800, expect_equal_to: {seed: 300, len: 0x800}}
+  - read_mem: {addr: T + 0x10200, len: 512, expect_equal_to: {seed: 301, skip: 0x200, len: 512}}
+  - read_mem: {addr: T + 0x10600, len: 32, expect_equal_to: [{seed: 301, skip: 0x600, len: 24}, {zero: 8}]}
+  - read_mem: {addr: T + 0x20000, len: 0x200, expect_equal_to: [{seed: 302, len: 256}, {zero: 256}]}
+  - read_mem: {addr: T + 0x30000, len: 512, expect_equal_to: [{seed: 303, len: 256}, {zero: 256}]}
+  - comment: ack 10 ns after the last WAIT so no bit can have been set at the ack instant (4.4)
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}

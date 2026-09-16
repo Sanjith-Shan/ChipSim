@@ -1,0 +1,32 @@
+title: ERR_CODE 2 SRC_BUSERR - faulting source, source running off the end of RAM, src above 40 bits
+spec: "3, 4.1, 4.2, 5.1, 8"
+let: {DESC: 0x40000000, DST: 0x40020000, FAULT: 0x80000000, TAIL: 0x47FFFF00}
+# Detected at the end of the failing chunk's read burst; earlier chunks stay written,
+# the failing chunk writes nothing.
+ops:
+  - fill: {addr: TAIL, len: 256, seed: 11}
+  - descriptors: {base: DESC, chain: [{src: FAULT, dst: DST, len: 64}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: TAIL, dst: DST + 0x1000, len: 512}]}
+  - descriptors: {base: DESC + 0x40, chain: [{src: (1 << 40) | 0x40010000, dst: DST + 0x2000, len: 8}]}
+  - write: {IRQ_MASK: {ERR: [2]}}
+  - comment: "a) 64 B from the fault window: 80 (fetch+decode) + (2+8)x10 = 180 ns"
+  - write: {CH2.CH_DESC_LO: DESC, CH2.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 180}
+  - check: {CH2.CH_STATUS: 0x00000204, CH2.CH_BYTES_DONE: 0, CH2.CH_DESC_COUNT: 0,
+            CH2.CH_CUR_DESC_LO: DESC}
+  - comment: >-
+      b) 512 B starting 256 B below the end of RAM: two good 128 B chunks (36 cyc each), the third
+      chunk's read fails after 18 cyc: 8 + 72 + 18 = 98 cyc -> 190 + 980 = 1170 ns
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [2]}, CH2.CH_DESC_LO: DESC + 0x20, CH2.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 1170}
+  - check: {CH2.CH_STATUS: {BUSY: 0, DONE: 0, ERROR: 1, ERR_CODE: SRC_BUSERR}, CH2.CH_BYTES_DONE: 256,
+            CH2.CH_DESC_COUNT: 0, PERF_BYTES_LO: 256}
+  - read_mem: {addr: DST + 0x1000, len: 512, expect_equal_to: [{seed: 11, len: 256}, {zero: 256}]}
+  - comment: "c) src with bit 40 set (low bits inside RAM) is a bus error, not an alias: 80 + 30 = 110 ns"
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [2]}, CH2.CH_DESC_LO: DESC + 0x40, CH2.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 1290}
+  - check: {CH2.CH_STATUS: 0x00000204, CH2.CH_BYTES_DONE: 0, PERF_CYCLES_LO: 127}
+  - read_mem: {addr: DST + 0x2000, len: 8, expect_equal_to: {zero: 8}}
+expect_irq: {2: [[180, 1], [190, 0], [1170, 1], [1180, 0], [1290, 1]]}

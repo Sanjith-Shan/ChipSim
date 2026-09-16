@@ -1,0 +1,36 @@
+title: 4 KiB chunk splitting on the source side, the destination side, and both
+spec: "4.1, 5.1"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# a) src 24 B below a page end, dst aligned, 128 B, BURST=4: chunks [24, 104] -> 8+10+30 = 48 cyc
+# b) src aligned, dst 16 B below a page end, 200 B, BURST=4: [16, 128, 56] -> 8+8+36+18 = 70 cyc
+# c) src 8 B and dst 32 B below page ends, 256 B, BURST=3: [8, 24, 64, 64, 64, 32]
+#    -> 8 + 6+10+20+20+20+12 = 96 cyc
+# d) src and dst both 16 B below page ends, 64 B, BURST=3: [16 (both pages), 48] -> 8+8+16 = 32 cyc
+# Chain of the four, d0 and d1 with IRQ to time each: 480, 1180, (2140), 2460 ns.
+ops:
+  - fill: {addr: SRC, len: 0x4100, seed: 0x4096}
+  - descriptors:
+      base: DESC
+      chain:
+        - {src: SRC + 0x0FE8, dst: DST, len: 128, irq: 1}
+        - {src: SRC + 0x1000, dst: DST + 0x1FF0, len: 200, irq: 1}
+        - {src: SRC + 0x2FF8, dst: DST + 0x3FE0, len: 256}
+        - {src: SRC + 0x3FF0, dst: DST + 0x5FF0, len: 64}
+  - write: {IRQ_MASK: {DONE: [3], DESC: [3]}, CH3.CH_DESC_LO: DESC}
+  - write: {CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - comment: BURST is sampled at each fetch, so set BURST=3 before d2's fetch (t=1180)
+  - advance: 600
+  - write: {CH3.CH_CTRL: {ENABLE: 1, BURST: 3}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 600}
+  - comment: the line has been high since d0 completed at 480 (we waited too late on purpose)
+  - write: {IRQ_STATUS: {DESC: [3]}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 1180}
+  - advance: 10
+  - write: {IRQ_STATUS: {DESC: [3]}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 2460}
+  - check: {CH3.CH_STATUS: 0x2, CH3.CH_BYTES_DONE: 648, CH3.CH_DESC_COUNT: 4, PERF_CYCLES_LO: 246}
+  - read_mem: {addr: DST, len: 136, expect_equal_to: [{seed: 0x4096, skip: 0x0FE8, len: 128}, {zero: 8}]}
+  - read_mem: {addr: DST + 0x1FF0, len: 200, expect_equal_to: {seed: 0x4096, skip: 0x1000, len: 200}}
+  - read_mem: {addr: DST + 0x3FE0, len: 256, expect_equal_to: {seed: 0x4096, skip: 0x2FF8, len: 256}}
+  - read_mem: {addr: DST + 0x5FF0, len: 72, expect_equal_to: [{seed: 0x4096, skip: 0x3FF0, len: 64}, {zero: 8}]}
+expect_irq: {3: [[480, 1], [600, 0], [1180, 1], [1190, 0], [2460, 1]]}

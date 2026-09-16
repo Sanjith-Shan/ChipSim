@@ -1,0 +1,38 @@
+title: Every BURST value 0..7 on the same 128-byte descriptor; 5..7 behave as 4
+spec: "2.2, 4.1, 5.1"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# 128 B with B = 8<<min(BURST,4): cycles 104, 72, 56, 48, 44, 44, 44, 44.
+# Each run restarts the same chain 10 ns after the previous WAIT returns (an ack at the
+# completion instant would not clear DONE: set wins, spec 4.4).
+ops:
+  - fill: {addr: SRC, len: 128, seed: 0xB0B0}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 128}]}
+  - write: {IRQ_MASK: {DONE: [1]}, CH1.CH_DESC_LO: DESC}
+  - write: {CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 0}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 1040}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 1}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 1770}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 2}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 2340}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 3}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 2830}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 3280}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 5}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 3730}
+  - read: CH1.CH_CTRL
+    expect: 0x00000501
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 6}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 4180}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 7}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 4630}
+  - check: {CH1.CH_CTRL: 0x00000701, CH1.CH_STATUS: 0x2, CH1.CH_BYTES_DONE: 128,
+            PERF_BYTES_LO: 1024, PERF_CYCLES_LO: 456}
+  - read_mem: {addr: DST, len: 128, expect_equal_to: {seed: 0xB0B0, len: 128}}

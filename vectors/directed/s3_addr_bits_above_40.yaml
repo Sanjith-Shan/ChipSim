@@ -1,0 +1,39 @@
+title: Address bits above ADDR_BITS - CH_DESC_HI width, head/src/dst/next above RAM or above 40 bits
+spec: "2.2, 3, 4.2"
+let: {DESC: 0x40000000, DESC2: 0x40000100, SRC: 0x40010000, DST: 0x40020000}
+ops:
+  - fill: {addr: SRC, len: 64, seed: 161}
+  - descriptors: {base: DESC, chain: [{src: (1 << 40) | SRC, dst: DST, len: 8}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: SRC, dst: (1 << 63) | DST, len: 8}]}
+  - descriptors: {base: DESC + 0x40, chain: [{src: SRC, dst: DST + 0x100, len: 8, last: false,
+                                              next: (1 << 41) | DESC2}]}
+  - descriptors: {base: DESC2, chain: [{src: SRC, dst: DST + 0x200, len: 8}]}
+  - write: {IRQ_MASK: {ERR: [1]}}
+  - comment: "a) CH_DESC_HI keeps bits [7:0]: head = 0x01_4000_0000, inside 40 bits but outside RAM"
+  - write: {CH1.CH_DESC_LO: DESC, CH1.CH_DESC_HI: 0xFFFFFF01}
+  - read: CH1.CH_DESC_HI
+    expect: 0x01
+  - write: {CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 60}
+  - check: {CH1.CH_STATUS: 0x104, CH1.CH_CUR_DESC_LO: DESC, CH1.CH_CUR_DESC_HI: 0x1}
+  - advance: 10
+  - comment: "b) src has bit 40 set: SRC_BUSERR at 70 + 80 + 30"
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_HI: 0, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 180}
+  - check: {CH1.CH_STATUS: 0x204, CH1.CH_CUR_DESC_HI: 0}
+  - advance: 10
+  - comment: "c) dst has bit 63 set: DST_BUSERR at 190 + 80 + 30 + 30"
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: DESC + 0x20, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 330}
+  - check: {CH1.CH_STATUS: 0x304}
+  - advance: 10
+  - comment: >-
+      d) next has bit 41 set: one good 8 B descriptor (140 ns), then DESC_BUSERR at the end of the
+      next fetch (60 ns). CUR_DESC shows the full faulting pointer (spec ambiguity, see docs/bugs/vectors.md)
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: DESC + 0x40, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 540}
+  - check: {CH1.CH_STATUS: 0x104, CH1.CH_DESC_COUNT: 1, CH1.CH_BYTES_DONE: 8,
+            CH1.CH_CUR_DESC_LO: DESC2, CH1.CH_CUR_DESC_HI: 0x200}
+  - read_mem: {addr: DST, len: 8, expect_equal_to: {zero: 8}}
+  - read_mem: {addr: DST + 0x100, len: 8, expect_equal_to: {seed: 161, len: 8}}
+  - read_mem: {addr: DST + 0x200, len: 8, expect_equal_to: {zero: 8}}

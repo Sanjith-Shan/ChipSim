@@ -1,0 +1,29 @@
+title: ERR_CODE 3 DST_BUSERR - faulting destination, destination running off RAM, dst above 40 bits
+spec: "3, 4.1, 4.2, 5.1, 8"
+let: {DESC: 0x40000000, SRC: 0x40010000, FAULT: 0x80000000, TAIL: 0x47FFFF80}
+# Detected at the end of the failing chunk's write burst.
+ops:
+  - fill: {addr: SRC, len: 512, seed: 31}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: FAULT, len: 64}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: SRC, dst: TAIL, len: 384}]}
+  - descriptors: {base: DESC + 0x40, chain: [{src: SRC, dst: (1 << 63) | 0x40030000, len: 8}]}
+  - write: {IRQ_MASK: {ERR: [3]}}
+  - comment: "a) 64 B to the fault window: 80 + 100 (read) + 100 (write) = 280 ns"
+  - write: {CH3.CH_DESC_LO: DESC, CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 280}
+  - check: {CH3.CH_STATUS: 0x00000304, CH3.CH_BYTES_DONE: 0, CH3.CH_DESC_COUNT: 0}
+  - comment: >-
+      b) 384 B starting 128 B below the end of RAM: chunk 1 ok (36 cyc), chunk 2 fails at the end of
+      its write burst (36 cyc): 8 + 36 + 36 = 80 cyc -> 290 + 800 = 1090 ns
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [3]}, CH3.CH_DESC_LO: DESC + 0x20, CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 1090}
+  - check: {CH3.CH_STATUS: {ERROR: 1, ERR_CODE: DST_BUSERR}, CH3.CH_BYTES_DONE: 128, PERF_BYTES_LO: 128}
+  - read_mem: {addr: TAIL, len: 128, expect_equal_to: {seed: 31, len: 128}}
+  - comment: "c) dst with bit 63 set: 80 + 30 + 30 = 140 ns"
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [3]}, CH3.CH_DESC_LO: DESC + 0x40, CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 1240}
+  - check: {CH3.CH_STATUS: 0x00000304, CH3.CH_BYTES_DONE: 0, PERF_CYCLES_LO: 122}
+  - read_mem: {addr: 0x40030000, len: 8, expect_equal_to: {zero: 8}}
+expect_irq: {3: [[280, 1], [290, 0], [1090, 1], [1100, 0], [1240, 1]]}

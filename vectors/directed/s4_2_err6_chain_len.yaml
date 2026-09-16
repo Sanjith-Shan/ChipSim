@@ -1,0 +1,32 @@
+title: ERR_CODE 6 CHAIN_LEN - exactly 256 descriptors succeed, 257 fail, a self-loop fails
+spec: "4.2, 5.1"
+let: {DA: 0x40000000, DB: 0x40004000, DC: 0x40008000, SRC: 0x40010000,
+      DSTA: 0x40020000, DSTB: 0x40030000, DSTC: 0x40040000}
+# 8 B descriptors at BURST=4: 8 + (2+2+2) = 14 cycles each; 256 of them = 3584 cyc = 35840 ns.
+# The 257th fetch would begin with DESC_COUNT = 256, so it fails at that instant.
+ops:
+  - fill: {addr: SRC, len: 2056, seed: 61}
+  - comment: a) 256 descriptors, the last with LAST
+  - descriptors: {base: DA, chain: [{src: SRC, dst: DSTA, len: 8, repeat: 256, src_step: 8, dst_step: 8}]}
+  - comment: b) 257 descriptors, the last with LAST
+  - descriptors: {base: DB, chain: [{src: SRC, dst: DSTB, len: 8, repeat: 257, src_step: 8, dst_step: 8}]}
+  - comment: c) one descriptor whose next points at itself, never LAST
+  - descriptors: {base: DC, chain: [{src: SRC, dst: DSTC, len: 8, last: false, next: DC}]}
+  - write: {IRQ_MASK: {DONE: [0], ERR: [0]}}
+  - write: {CH0.CH_DESC_LO: DA, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 1000000, expect_t: 35840}
+  - check: {CH0.CH_STATUS: 0x2, CH0.CH_DESC_COUNT: 256, CH0.CH_BYTES_DONE: 2048,
+            CH0.CH_CUR_DESC_LO: DA + 255 * 32, IRQ_STATUS: {DONE: [0], ERR: 0}}
+  - read_mem: {addr: DSTA, len: 2048, expect_equal_to: {seed: 61, len: 2048}}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F, CH0.CH_DESC_LO: DB, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 1000000, expect_t: 71690}
+  - check: {CH0.CH_STATUS: 0x00000604, CH0.CH_DESC_COUNT: 256, CH0.CH_BYTES_DONE: 2048,
+            CH0.CH_CUR_DESC_LO: DB + 256 * 32, IRQ_STATUS: {DONE: 0, ERR: [0]}}
+  - read_mem: {addr: DSTB, len: 2056, expect_equal_to: [{seed: 61, len: 2048}, {zero: 8}]}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F, CH0.CH_DESC_LO: DC, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 1000000, expect_t: 107540}
+  - check: {CH0.CH_STATUS: 0x00000604, CH0.CH_DESC_COUNT: 256, CH0.CH_BYTES_DONE: 2048,
+            CH0.CH_CUR_DESC_LO: DC, PERF_CYCLES_LO: 10752, PERF_BYTES_LO: 6144}
+  - read_mem: {addr: DSTC, len: 16, expect_equal_to: [{seed: 61, len: 8}, {zero: 8}]}

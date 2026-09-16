@@ -1,0 +1,23 @@
+title: Lengths that are not a multiple of 8 - partial last beat writes only len bytes
+spec: "4.1, 5.1"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# BURST=4. 13 B: 1 chunk of 2 beats = 8+8 = 16 cyc. 1 B: 8+6 = 14 cyc.
+# 135 B: [128, 7] = 8 + 36 + 6 = 50 cyc. Total 80 cyc = 800 ns.
+ops:
+  - fill: {addr: SRC, len: 0x200, seed: 13}
+  - comment: pre-fill the destination so bytes past len are visibly untouched
+  - fill: {addr: DST, len: 0x400, seed: 99}
+  - descriptors:
+      base: DESC
+      chain:
+        - {src: SRC, dst: DST, len: 13}
+        - {src: SRC + 0x40, dst: DST + 0x100, len: 1}
+        - {src: SRC + 0x100, dst: DST + 0x200, len: 135}
+  - write: {IRQ_MASK: {DONE: [0]}, CH0.CH_DESC_LO: DESC, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 800}
+  - check: {CH0.CH_BYTES_DONE: 149, CH0.CH_DESC_COUNT: 3, PERF_BYTES_LO: 149}
+  - read_mem: {addr: DST, len: 16, expect_equal_to: [{seed: 13, len: 13}, {seed: 99, skip: 13, len: 3}]}
+  - read_mem: {addr: DST + 0x100, len: 8,
+               expect_equal_to: [{seed: 13, skip: 0x40, len: 1}, {seed: 99, skip: 0x101, len: 7}]}
+  - read_mem: {addr: DST + 0x200, len: 144,
+               expect_equal_to: [{seed: 13, skip: 0x100, len: 135}, {seed: 99, skip: 0x287, len: 9}]}

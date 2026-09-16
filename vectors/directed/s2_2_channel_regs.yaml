@@ -1,0 +1,38 @@
+title: Channel register reset values, stored CH_CTRL bits, CH_DESC_HI width, RO and holes
+spec: "2.2"
+ops:
+  - comment: reset values of all channel registers on all four channels
+  - check: {CH0.CH_CTRL: 0, CH0.CH_STATUS: 0, CH0.CH_DESC_LO: 0, CH0.CH_DESC_HI: 0,
+            CH0.CH_CUR_DESC_LO: 0, CH0.CH_CUR_DESC_HI: 0, CH0.CH_BYTES_DONE: 0, CH0.CH_DESC_COUNT: 0}
+  - check: {CH1.CH_CTRL: 0, CH1.CH_STATUS: 0, CH1.CH_DESC_LO: 0, CH1.CH_DESC_HI: 0,
+            CH1.CH_CUR_DESC_LO: 0, CH1.CH_CUR_DESC_HI: 0, CH1.CH_BYTES_DONE: 0, CH1.CH_DESC_COUNT: 0}
+  - check: {CH2.CH_CTRL: 0, CH2.CH_STATUS: 0, CH2.CH_DESC_LO: 0, CH2.CH_DESC_HI: 0,
+            CH2.CH_CUR_DESC_LO: 0, CH2.CH_CUR_DESC_HI: 0, CH2.CH_BYTES_DONE: 0, CH2.CH_DESC_COUNT: 0}
+  - check: {CH3.CH_CTRL: 0, CH3.CH_STATUS: 0, CH3.CH_DESC_LO: 0, CH3.CH_DESC_HI: 0,
+            CH3.CH_CUR_DESC_LO: 0, CH3.CH_CUR_DESC_HI: 0, CH3.CH_BYTES_DONE: 0, CH3.CH_DESC_COUNT: 0}
+  - comment: >-
+      CH_CTRL stores ENABLE, DESC_IRQ_ALL, BURST; START/ABORT are W1S and read 0; other bits RAZ/WI.
+      0xFFFFFFF9 sets everything except START and ABORT, so no transfer starts.
+  - write: {CH1.CH_CTRL: 0xFFFFFFF9}
+  - read: CH1.CH_CTRL
+    expect: 0x00000711
+  - comment: BURST values 5..7 are stored as written
+  - write: {CH1.CH_CTRL: {BURST: 7}}
+  - read: CH1.CH_CTRL
+    expect: {ENABLE: 0, DESC_IRQ_ALL: 0, BURST: 7}
+  - comment: CH_DESC_LO is a full 32-bit RW register; CH_DESC_HI keeps bits [7:0] only (ADDR_BITS = 40)
+  - write: {CH3.CH_DESC_LO: 0xFFFFFFFF, CH3.CH_DESC_HI: 0xFFFFFFFF}
+  - check: {CH3.CH_DESC_LO: 0xFFFFFFFF, CH3.CH_DESC_HI: 0x000000FF}
+  - write: {CH3.CH_DESC_LO: 0x12345678, CH3.CH_DESC_HI: 0xABCDEF5A}
+  - check: {CH3.CH_DESC_LO: 0x12345678, CH3.CH_DESC_HI: 0x5A}
+  - comment: RO channel registers ignore writes
+  - write: {CH2.CH_STATUS: 0xFFFFFFFF, CH2.CH_CUR_DESC_LO: 0xFFFFFFFF, CH2.CH_CUR_DESC_HI: 0xFFFFFFFF,
+            CH2.CH_BYTES_DONE: 0xFFFFFFFF, CH2.CH_DESC_COUNT: 0xFFFFFFFF}
+  - check: {CH2.CH_STATUS: 0, CH2.CH_CUR_DESC_LO: 0, CH2.CH_CUR_DESC_HI: 0, CH2.CH_BYTES_DONE: 0,
+            CH2.CH_DESC_COUNT: 0}
+  - comment: holes inside each channel page (offsets 0x20..0x3C) are RAZ/WI
+  - write: {0x120: 0xFFFFFFFF, 0x13C: 0xFFFFFFFF, 0x160: 0xFFFFFFFF, 0x1A4: 0xFFFFFFFF, 0x1FC: 0xFFFFFFFF}
+  - check: {0x120: 0, 0x13C: 0, 0x160: 0, 0x1A4: 0, 0x1FC: 0}
+  - comment: the writes above touched no other channel
+  - check: {CH0.CH_CTRL: 0, CH2.CH_CTRL: 0, CH3.CH_CTRL: 0, CH0.CH_DESC_LO: 0, CH1.CH_DESC_HI: 0,
+            CH1.CH_STATUS: 0, CH3.CH_STATUS: 0}

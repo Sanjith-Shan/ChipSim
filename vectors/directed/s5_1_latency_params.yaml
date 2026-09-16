@@ -1,0 +1,17 @@
+title: Reference timing with non-default bus latencies (LAT_RD=3, LAT_WR=1)
+spec: "5, 5.1"
+params: {lat_rd: 3, lat_wr: 1}
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000, FAULT: 0x80000000}
+# 256 B at BURST=4: (3+4) + 2 + 2 x (3+1+2x16) = 81 cyc.  8 B: 7 + 2 + (3+1+2) = 15 cyc.
+# DESC_BUSERR: LAT_RD + 4 = 7 cyc after the fetch begins.
+ops:
+  - fill: {addr: SRC, len: 264, seed: 171}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 256}, {src: SRC + 256, dst: DST + 256, len: 8}]}
+  - write: {IRQ_MASK: {DONE: [0], ERR: [0]}, CH0.CH_DESC_LO: DESC, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 960}
+  - check: {CH0.CH_STATUS: 0x2, CH0.CH_BYTES_DONE: 264, PERF_CYCLES_LO: 96}
+  - read_mem: {addr: DST, len: 264, expect_equal_to: {seed: 171, len: 264}}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F, CH0.CH_DESC_LO: FAULT, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 1040}
+  - check: {CH0.CH_STATUS: 0x104, PERF_CYCLES_LO: 103}

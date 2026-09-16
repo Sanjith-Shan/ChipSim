@@ -1,0 +1,45 @@
+title: START gating - ENABLE=0, START while BUSY, clearing ENABLE mid-transfer, ABORT+START in one write
+spec: "2.2, 4.2, 4.3, 7"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# 1024 B at BURST=4 takes 2960 ns; chunk k completes at START + 80 + 360k.
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 91}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 1024}]}
+  - write: {IRQ_MASK: {DONE: [0]}, CH0.CH_DESC_LO: DESC}
+  - comment: a) START with ENABLE=0 is ignored silently; the stored bits are still written
+  - write: {CH0.CH_CTRL: {START: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: 0, CH0.CH_CTRL: 0x400, IRQ_STATUS: 0}
+  - advance: 100
+  - check: {CH0.CH_STATUS: 0, CH0.CH_BYTES_DONE: 0}
+  - comment: b) a real START at t=100; a second START at t=600 while BUSY is ignored (no restart)
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 500
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 120
+  - comment: t=720 is 620 after the first START, one chunk in; a restart at 600 would show 0
+  - check: {CH0.CH_BYTES_DONE: 128, CH0.CH_STATUS: {BUSY: 1}}
+  - comment: c) clearing ENABLE while BUSY does not stop the transfer
+  - advance: 80
+  - write: {CH0.CH_CTRL: {ENABLE: 0, BURST: 4}}
+  - read: CH0.CH_CTRL
+    expect: 0x00000400
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 3060}
+  - check: {CH0.CH_STATUS: 0x2, CH0.CH_BYTES_DONE: 1024}
+  - comment: d) START with ENABLE=0 after completion is ignored; DONE stays
+  - write: {CH0.CH_CTRL: {START: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: 0x2, CH0.CH_BYTES_DONE: 1024}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [0]}}
+  - comment: >-
+      e) start at 3070, then at 3770 write ENABLE|ABORT|START in one go: the abort is honoured
+      (ERR[0] raised, 128 B counted), then START sees BUSY=0 and restarts from the head
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 700
+  - write: {CH0.CH_CTRL: {ENABLE: 1, ABORT: 1, START: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: {BUSY: 1, DONE: 0, ERROR: 0, ERR_CODE: NONE}, CH0.CH_BYTES_DONE: 0,
+            IRQ_STATUS: {ERR: [0], DONE: 0}, PERF_BYTES_LO: 1152}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 6730}
+  - check: {CH0.CH_STATUS: 0x2, CH0.CH_BYTES_DONE: 1024, IRQ_STATUS: 0x00010001,
+            PERF_CYCLES_LO: 662, PERF_BYTES_LO: 2176}
+  - read_mem: {addr: DST, len: 1024, expect_equal_to: {seed: 91, len: 1024}}
+expect_irq: {0: [[3060, 1], [3070, 0], [6730, 1]]}

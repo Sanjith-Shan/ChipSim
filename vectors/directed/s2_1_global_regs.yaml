@@ -1,0 +1,38 @@
+title: Global register reset values, RO/W1S/W1C/RW behaviour and RAZ/WI holes
+spec: "2.1"
+ops:
+  - comment: reset values (2.1 table)
+  - check:
+      ID: 0x43534D44
+      VERSION: {MAJOR: 1, MINOR: 0}
+      CAPS: {NUM_CH: 4, MAX_BURST: 16, ADDR_BITS: 40, BUS_BYTES: 8}
+      SOFT_RESET: 0
+      IRQ_STATUS: 0
+      IRQ_MASK: 0
+      PERF_CYCLES_LO: 0
+      PERF_CYCLES_HI: 0
+      PERF_BYTES_LO: 0
+      PERF_BYTES_HI: 0
+  - comment: RO registers ignore writes
+  - write: {ID: 0, VERSION: 0xFFFFFFFF, CAPS: 0, PERF_CYCLES_LO: 0xFFFFFFFF, PERF_CYCLES_HI: 1,
+            PERF_BYTES_LO: 0xFFFFFFFF, PERF_BYTES_HI: 1}
+  - check: {ID: 0x43534D44, VERSION: 0x00010000, CAPS: 0x08281004, PERF_CYCLES_LO: 0,
+            PERF_CYCLES_HI: 0, PERF_BYTES_LO: 0, PERF_BYTES_HI: 0}
+  - comment: IRQ_MASK keeps only the 12 defined bits; other bits RAZ/WI
+  - write: {IRQ_MASK: 0xFFFFFFFF}
+  - read: IRQ_MASK
+    expect: 0x000F0F0F
+  - write: {IRQ_MASK: 0xFFF0F0F0}
+  - read: IRQ_MASK
+    expect: 0
+  - comment: W1C with nothing pending changes nothing; SOFT_RESET writing 0 does nothing and reads 0
+  - write: {IRQ_STATUS: 0xFFFFFFFF, SOFT_RESET: 0}
+  - check: {IRQ_STATUS: 0, SOFT_RESET: 0}
+  - comment: unlisted offsets are RAZ/WI (gaps in the global page, channel page holes, above channel 3)
+  - write: {0x018: 0xFFFFFFFF, 0x01C: 0xFFFFFFFF, 0x030: 0xFFFFFFFF, 0x0FC: 0xFFFFFFFF,
+            0x200: 0xFFFFFFFF, 0x3FC: 0xFFFFFFFF, 0xFFC: 0xFFFFFFFF}
+  - check: {0x018: 0, 0x01C: 0, 0x030: 0, 0x0FC: 0, 0x200: 0, 0x3FC: 0, 0xFFC: 0}
+  - comment: nothing pending, so no line rises even with every mask bit set
+  - write: {IRQ_MASK: 0x000F0F0F}
+  - wait_irq: {mask: 0xF, timeout: 100, expect_t: 100, expect_timeout: true, expect_lines: 0}
+expect_irq: {0: [], 1: [], 2: [], 3: []}

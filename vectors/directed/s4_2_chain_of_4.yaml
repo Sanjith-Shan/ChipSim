@@ -1,0 +1,37 @@
+title: Chain of four descriptors with mixed lengths, per-descriptor IRQ flag, CUR_DESC tracking
+spec: "3, 4.2, 5.1"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# BURST=3 (8 beats, 64 B). Per-descriptor cycles from the 5.1 formula:
+#   d0 64 B -> [64]               : 8 + 20                 = 28
+#   d1 200 B -> [64,64,64,8]      : 8 + 3x20 + 6           = 74
+#   d2 8 B -> [8]                 : 8 + 6                  = 14
+#   d3 1000 B -> 15x64 + 40       : 8 + 15x20 + (4+10)     = 322
+# d1 (IRQ flag) completes at (28+74)x10 = 1020 ns; chain done at 438 cycles = 4380 ns.
+ops:
+  - fill: {addr: SRC, len: 0x1000, seed: 3}
+  - descriptors:
+      base: DESC
+      chain:
+        - {src: SRC, dst: DST, len: 64}
+        - {src: SRC + 0x100, dst: DST + 0x100, len: 200, irq: 1}
+        - {src: SRC + 0x400, dst: DST + 0x400, len: 8}
+        - {src: SRC + 0x800, dst: DST + 0x800, len: 1000}
+  - write: {IRQ_MASK: {DONE: [0], DESC: [0], ERR: [0]}, CH0.CH_DESC_LO: DESC}
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 3}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 1020}
+  - comment: the next fetch begins at the same instant, so CUR_DESC already points at d2
+  - check: {IRQ_STATUS: {DESC: [0], DONE: 0}, CH0.CH_DESC_COUNT: 2, CH0.CH_BYTES_DONE: 264,
+            CH0.CH_CUR_DESC_LO: DESC + 0x40, CH0.CH_STATUS: {BUSY: 1}}
+  - read_mem: {addr: DST + 0x100, len: 200, expect_equal_to: {seed: 3, skip: 0x100, len: 200}}
+  - advance: 10
+  - write: {IRQ_STATUS: {DESC: [0]}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 4380}
+  - check: {IRQ_STATUS: {DONE: [0], DESC: 0, ERR: 0}, CH0.CH_DESC_COUNT: 4, CH0.CH_BYTES_DONE: 1272,
+            CH0.CH_CUR_DESC_LO: DESC + 0x60, CH0.CH_STATUS: 0x2, PERF_CYCLES_LO: 438}
+  - read_mem: {addr: DST, len: 64, expect_equal_to: {seed: 3, len: 64}}
+  - read_mem: {addr: DST + 0x400, len: 16, expect_equal_to: [{seed: 3, skip: 0x400, len: 8}, {zero: 8}]}
+  - read_mem: {addr: DST + 0x800, len: 1008,
+               expect_equal_to: [{seed: 3, skip: 0x800, len: 1000}, {zero: 8}]}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+expect_irq: {0: [[1020, 1], [1030, 0], [4380, 1], [4390, 0]]}

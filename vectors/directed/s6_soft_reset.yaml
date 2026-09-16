@@ -1,0 +1,45 @@
+title: SOFT_RESET mid-transfer - channel stops, in-flight chunk not counted, every register and line resets
+spec: "6, 4.3, 4.5, 7"
+let: {DESC: 0x40000000, DESC1: 0x40000100, SRC: 0x40010000, DST: 0x40020000, DST1: 0x40030000}
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 141}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 1024}]}
+  - descriptors: {base: DESC1, chain: [{src: SRC, dst: DST1, len: 64}]}
+  - comment: channel 1 completes first and leaves its line high
+  - write: {IRQ_MASK: 0x000F0F0F, CH1.CH_DESC_LO: DESC1, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 280}
+  - comment: channel 0 starts at 280; the reset lands at 980, inside chunk 2's write burst
+  - write: {CH0.CH_DESC_LO: DESC, CH0.CH_DESC_HI: 0, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4, DESC_IRQ_ALL: 1}}
+  - advance: 700
+  - check: {CH0.CH_BYTES_DONE: 128, PERF_BYTES_LO: 192, PERF_CYCLES_LO: 28}
+  - soft_reset: 1
+  - check:
+      SOFT_RESET: 0
+      IRQ_STATUS: 0
+      IRQ_MASK: 0
+      PERF_CYCLES_LO: 0
+      PERF_BYTES_LO: 0
+      CH0.CH_CTRL: 0
+      CH0.CH_STATUS: 0
+      CH0.CH_DESC_LO: 0
+      CH0.CH_CUR_DESC_LO: 0
+      CH0.CH_BYTES_DONE: 0
+      CH0.CH_DESC_COUNT: 0
+      CH1.CH_CTRL: 0
+      CH1.CH_STATUS: 0
+      CH1.CH_DESC_LO: 0
+      CH1.CH_BYTES_DONE: 0
+  - advance: 3000
+  - comment: "nothing more is written after the reset; chunk 2 (bytes 128..255) was in its write burst, so undefined (6, 4.3)"
+  - read_mem: {addr: DST, len: 128, expect_equal_to: {seed: 141, len: 128}}
+  - read_mem: {addr: DST + 256, len: 768, expect_equal_to: {zero: 768}}
+  - read_mem: {addr: DST1, len: 64, expect_equal_to: {seed: 141, len: 64}}
+  - check: {CH0.CH_STATUS: 0, IRQ_STATUS: 0}
+  - comment: the block works normally after a reset
+  - write: {IRQ_MASK: {DONE: [0]}, CH0.CH_DESC_LO: DESC1, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 4260}
+  - check: {CH0.CH_STATUS: 0x2, PERF_CYCLES_LO: 28, PERF_BYTES_LO: 64}
+  - comment: a reset while idle clears pending status and drops the line
+  - soft_reset: 1
+  - check: {IRQ_STATUS: 0, CH0.CH_STATUS: 0, PERF_BYTES_LO: 0}
+expect_irq: {0: [[4260, 1], [4260, 0]], 1: [[280, 1], [980, 0]]}

@@ -1,0 +1,39 @@
+title: ERR_CODE 5 ZERO_LEN and 8 ADDR_ALIGN, both at end of decode; ZERO_LEN wins when both apply
+spec: "4.2, 5.1"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# Detected at the end of decode: (2+4) + 2 = 8 cycles after the fetch begins.
+ops:
+  - fill: {addr: SRC, len: 64, seed: 51}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 0}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: SRC, dst: DST, len: 64}, {src: SRC, dst: DST, len: 0}]}
+  - descriptors: {base: DESC + 0x60, chain: [{src: SRC + 4, dst: DST, len: 64}]}
+  - descriptors: {base: DESC + 0x80, chain: [{src: SRC, dst: DST + 0x101, len: 64}]}
+  - descriptors: {base: DESC + 0xA0, chain: [{src: SRC + 2, dst: DST + 3, len: 0}]}
+  - write: {IRQ_MASK: {ERR: [1]}}
+  - comment: a) len 0 -> ZERO_LEN at 80 ns
+  - write: {CH1.CH_DESC_LO: DESC, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 80}
+  - check: {CH1.CH_STATUS: 0x00000504, CH1.CH_DESC_COUNT: 0, CH1.CH_BYTES_DONE: 0}
+  - comment: b) second descriptor has len 0 -> 90 + 280 + 80 = 450
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: DESC + 0x20, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 450}
+  - check: {CH1.CH_STATUS: 0x00000504, CH1.CH_DESC_COUNT: 1, CH1.CH_BYTES_DONE: 64,
+            CH1.CH_CUR_DESC_LO: DESC + 0x40}
+  - comment: c) src only 4-aligned -> ADDR_ALIGN at 460 + 80
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: DESC + 0x60, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 540}
+  - check: {CH1.CH_STATUS: 0x00000804, CH1.CH_BYTES_DONE: 0}
+  - comment: d) dst odd -> ADDR_ALIGN at 630
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: DESC + 0x80, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 630}
+  - check: {CH1.CH_STATUS: {ERR_CODE: ADDR_ALIGN, ERROR: 1}}
+  - comment: e) len 0 AND both misaligned -> ZERO_LEN wins, at 720
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: DESC + 0xA0, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 720}
+  - check: {CH1.CH_STATUS: {ERR_CODE: ZERO_LEN, ERROR: 1, DONE: 0, BUSY: 0}, PERF_CYCLES_LO: 68}
+  - read_mem: {addr: DST + 0x100, len: 72, expect_equal_to: {zero: 72}}
+  - read_mem: {addr: DST, len: 64, expect_equal_to: {seed: 51, len: 64}}

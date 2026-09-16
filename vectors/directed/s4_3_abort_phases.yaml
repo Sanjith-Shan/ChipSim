@@ -1,0 +1,44 @@
+title: ERR_CODE 7 ABORTED in every phase - fetch, decode, chunk read burst, chunk write burst
+spec: "2.2, 4.3, 5.1, 7"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# 1024 B at BURST=4. Relative to START: fetch 0-60, decode 60-80, chunk k read
+# 80+360(k-1) .. +180, write .. 80+360k. An abort inside a write burst leaves that chunk's
+# destination undefined (spec 4.3), so those 128 bytes are never read back.
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 71}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 1024}]}
+  - write: {IRQ_MASK: {ERR: [0]}, CH0.CH_DESC_LO: DESC}
+  - comment: a) abort at 700, inside chunk 2's write burst; chunk 1 (done at 440) stays
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 700
+  - write: {CH0.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: 0x00000704, CH0.CH_BYTES_DONE: 128, CH0.CH_DESC_COUNT: 0,
+            CH0.CH_CUR_DESC_LO: DESC, IRQ_STATUS: {ERR: [0]}, PERF_CYCLES_LO: 70, PERF_BYTES_LO: 128}
+  - comment: nothing beyond the in-flight chunk lands, even much later
+  - advance: 3000
+  - read_mem: {addr: DST, len: 128, expect_equal_to: {seed: 71, len: 128}}
+  - read_mem: {addr: DST + 256, len: 768, expect_equal_to: {zero: 768}}
+  - write: {IRQ_STATUS: {ERR: [0]}}
+  - comment: b) abort 30 ns into the descriptor fetch
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 30
+  - write: {CH0.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: 0x00000704, CH0.CH_BYTES_DONE: 0, CH0.CH_CUR_DESC_LO: DESC, PERF_CYCLES_LO: 73}
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [0]}}
+  - comment: c) abort 70 ns after START, during decode
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 70
+  - write: {CH0.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: 0x00000704, CH0.CH_BYTES_DONE: 0, PERF_CYCLES_LO: 80}
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [0]}}
+  - comment: d) abort 170 ns after START, inside chunk 1's read burst (80..260)
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 170
+  - write: {CH0.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: 0x00000704, CH0.CH_BYTES_DONE: 0, PERF_CYCLES_LO: 97, PERF_BYTES_LO: 128}
+  - advance: 1000
+  - read_mem: {addr: DST, len: 128, expect_equal_to: {seed: 71, len: 128}}
+  - read_mem: {addr: DST + 256, len: 768, expect_equal_to: {zero: 768}}
+expect_irq: {0: [[700, 1], [3700, 0], [3730, 1], [3740, 0], [3810, 1], [3820, 0], [3990, 1]]}

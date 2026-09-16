@@ -1,0 +1,30 @@
+title: PERF_CYCLES adds whole busy time when a channel leaves BUSY; PERF_BYTES grows per chunk
+spec: "7, 5.1"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000, FAULT: 0x80000000}
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 151}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 64}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: SRC, dst: DST + 0x100, len: 256}]}
+  - descriptors: {base: DESC + 0x40, chain: [{src: FAULT, dst: DST + 0x200, len: 64}]}
+  - descriptors: {base: DESC + 0x60, chain: [{src: SRC, dst: DST + 0x400, len: 1024}]}
+  - write: {IRQ_MASK: 0x000F0F0F}
+  - comment: channel 0, 64 B, 28 cycles
+  - write: {CH0.CH_DESC_LO: DESC, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 280}
+  - check: {PERF_CYCLES_LO: 28, PERF_BYTES_LO: 64}
+  - comment: channel 1, 256 B, 80 cycles
+  - write: {CH1.CH_DESC_LO: DESC + 0x20, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 1080}
+  - check: {PERF_CYCLES_LO: 108, PERF_BYTES_LO: 320}
+  - comment: channel 2 fails with SRC_BUSERR after 18 cycles; busy time counts, bytes do not
+  - write: {CH2.CH_DESC_LO: DESC + 0x40, CH2.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 1260}
+  - check: {PERF_CYCLES_LO: 126, PERF_BYTES_LO: 320}
+  - comment: channel 3 - while BUSY, PERF_CYCLES does not move yet but PERF_BYTES does
+  - write: {CH3.CH_DESC_LO: DESC + 0x60, CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 620
+  - check: {PERF_CYCLES_LO: 126, PERF_BYTES_LO: 448, PERF_CYCLES_HI: 0, PERF_BYTES_HI: 0}
+  - advance: 80
+  - write: {CH3.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {PERF_CYCLES_LO: 196, PERF_BYTES_LO: 448, CH3.CH_STATUS: 0x704}
+  - read_mem: {addr: DST + 0x100, len: 256, expect_equal_to: {seed: 151, len: 256}}

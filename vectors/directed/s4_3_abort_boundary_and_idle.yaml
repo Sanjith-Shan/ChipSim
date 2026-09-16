@@ -1,0 +1,45 @@
+title: ABORT exactly on a chunk boundary, on a descriptor boundary, at chain completion, and when idle
+spec: "2.2, 4.3, 4.4, 5.1"
+# Exact-instant races (spec 4.4): a model whose register writes take bus cycles cannot land the
+# ABORT on these instants, so the RTL is excluded from this vector.
+models_exclude: [rtl]
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000, DST2: 0x40030000, DST3: 0x40040000}
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 81}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 1024}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: SRC, dst: DST2, len: 64}, {src: SRC, dst: DST2 + 64, len: 64}]}
+  - descriptors: {base: DESC + 0x60, chain: [{src: SRC, dst: DST3, len: 64}]}
+  - write: {IRQ_MASK: 0x000F0F0F, CH1.CH_DESC_LO: DESC}
+  - comment: >-
+      a) chunk 2 completes at exactly 800; an abort at 800 keeps it (completed "at or before") and
+      discards chunk 3, which began at the same instant
+  - write: {CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 800
+  - write: {CH1.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH1.CH_STATUS: 0x00000704, CH1.CH_BYTES_DONE: 256, CH1.CH_DESC_COUNT: 0}
+  - read_mem: {addr: DST, len: 384, expect_equal_to: [{seed: 81, len: 256}, {zero: 128}]}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - comment: >-
+      b) descriptor 0 completes at 810 + 280 = 1090 and descriptor 1's fetch begins at that instant;
+      the abort counts descriptor 0 and leaves CUR_DESC on descriptor 1
+  - write: {CH1.CH_DESC_LO: DESC + 0x20, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 280
+  - write: {CH1.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH1.CH_STATUS: 0x00000704, CH1.CH_DESC_COUNT: 1, CH1.CH_BYTES_DONE: 64,
+            CH1.CH_CUR_DESC_LO: DESC + 0x40}
+  - read_mem: {addr: DST2, len: 128, expect_equal_to: [{seed: 81, len: 64}, {zero: 64}]}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - comment: c) the chain completes at 1100 + 280 = 1380; an abort at that instant finds BUSY=0 and is ignored
+  - write: {CH1.CH_DESC_LO: DESC + 0x60, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 280
+  - write: {CH1.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH1.CH_STATUS: 0x00000002, CH1.CH_DESC_COUNT: 1, IRQ_STATUS: {DONE: [1], ERR: 0, DESC: 0}}
+  - read_mem: {addr: DST3, len: 64, expect_equal_to: {seed: 81, len: 64}}
+  - comment: d) abort on a channel that never ran, and again on the finished one, changes nothing
+  - write: {CH2.CH_CTRL: {ENABLE: 1, ABORT: 1}, CH1.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
+  - check: {CH2.CH_STATUS: 0, CH2.CH_CTRL: 0x1, CH1.CH_STATUS: 0x2, IRQ_STATUS: 0x00000002,
+            PERF_CYCLES_LO: 136}
+  - wait_irq: {ch: 2, timeout: 100, expect_t: 1480, expect_timeout: true}
+expect_irq: {1: [[800, 1], [810, 0], [1090, 1], [1100, 0], [1380, 1]], 2: []}

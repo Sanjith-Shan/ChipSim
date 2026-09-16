@@ -1,0 +1,28 @@
+title: ERR_CODE 1 DESC_BUSERR - head in the fault window, head at RAM end, next pointer faulting
+spec: "2.2, 4.2, 5.1, 8"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000, FAULT: 0x80000000, RAM_END: 0x48000000}
+# Detected at the end of the fetch burst: (LAT_RD + 4) = 6 cycles after the fetch begins.
+ops:
+  - fill: {addr: SRC, len: 64, seed: 21}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 64, last: false, next: FAULT + 0x20}]}
+  - write: {IRQ_MASK: {ERR: [1]}}
+  - comment: a) head in the fault window -> error at 60 ns
+  - write: {CH1.CH_DESC_LO: FAULT, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 60}
+  - check: {CH1.CH_STATUS: 0x00000104, CH1.CH_CUR_DESC_LO: FAULT, CH1.CH_BYTES_DONE: 0,
+            CH1.CH_DESC_COUNT: 0, IRQ_STATUS: {ERR: [1], DONE: 0, DESC: 0}, PERF_CYCLES_LO: 6}
+  - comment: b) head just past the end of RAM -> error at 70 + 60 = 130 ns
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: RAM_END, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 130}
+  - check: {CH1.CH_STATUS: {ERROR: 1, ERR_CODE: DESC_BUSERR}, CH1.CH_CUR_DESC_LO: RAM_END}
+  - comment: c) good first descriptor (28 cyc) whose next is in the fault window -> 140 + 280 + 60
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}, CH1.CH_DESC_LO: DESC, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 480}
+  - check: {CH1.CH_STATUS: 0x00000104, CH1.CH_CUR_DESC_LO: FAULT + 0x20, CH1.CH_CUR_DESC_HI: 0,
+            CH1.CH_BYTES_DONE: 64, CH1.CH_DESC_COUNT: 1, PERF_CYCLES_LO: 46, PERF_BYTES_LO: 64}
+  - read_mem: {addr: DST, len: 64, expect_equal_to: {seed: 21, len: 64}}
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}}
+expect_irq: {1: [[60, 1], [70, 0], [130, 1], [140, 0], [480, 1], [490, 0]]}

@@ -1,0 +1,36 @@
+title: One descriptor, 256 bytes, BURST=4; every status register after completion
+spec: "4.1, 4.2, 5.1, 7"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+ops:
+  - fill: {addr: SRC, len: 256, seed: 0x1234}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 256}]}
+  - write: {IRQ_MASK: {DONE: [0], ERR: [0]}, CH0.CH_DESC_LO: DESC, CH0.CH_DESC_HI: 0}
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - comment: busy right after START, nothing counted yet
+  - check: {CH0.CH_STATUS: {BUSY: 1, DONE: 0, ERROR: 0, ERR_CODE: NONE}, CH0.CH_CUR_DESC_LO: DESC,
+            CH0.CH_BYTES_DONE: 0, CH0.CH_DESC_COUNT: 0}
+  - comment: >-
+      T = (2+4) + 2 + 2 chunks x (2+2+2x16) = 80 cycles = 800 ns
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 800}
+  - check:
+      CH0.CH_STATUS: 0x00000002
+      CH0.CH_BYTES_DONE: 256
+      CH0.CH_DESC_COUNT: 1
+      CH0.CH_CUR_DESC_LO: DESC
+      CH0.CH_CUR_DESC_HI: 0
+      CH0.CH_DESC_LO: DESC
+      CH0.CH_CTRL: {ENABLE: 1, START: 0, ABORT: 0, BURST: 4}
+      IRQ_STATUS: 0x00000001
+      PERF_CYCLES_LO: 80
+      PERF_CYCLES_HI: 0
+      PERF_BYTES_LO: 256
+      PERF_BYTES_HI: 0
+  - read_mem: {addr: DST, len: 256, expect_equal_to: {seed: 0x1234, len: 256}}
+  - read_mem: {addr: DST + 256, len: 8, expect_equal_to: {zero: 8}}
+  - comment: "clearing DONE drops the line (10 ns later: at 800 itself the set would win, 4.4)"
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [0]}}
+  - read: IRQ_STATUS
+    expect: 0
+  - advance: 100
+expect_irq: {0: [[800, 1], [810, 0]]}

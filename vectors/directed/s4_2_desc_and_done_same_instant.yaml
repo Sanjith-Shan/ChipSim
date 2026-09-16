@@ -1,0 +1,29 @@
+title: DESC[n] and DONE[n] are set at the same instant - one rising edge, both bits pending
+spec: "2.1, 4.2"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+ops:
+  - fill: {addr: SRC, len: 64, seed: 131}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 64, irq: 1}]}
+  - write: {IRQ_MASK: {DESC: [3], DONE: [3]}, CH3.CH_DESC_LO: DESC}
+  - write: {CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 280, expect_lines: 0x8}
+  - read: IRQ_STATUS
+    expect: 0x00000808
+  - advance: 20
+  - write: {IRQ_STATUS: {DESC: [3]}}
+  - read: IRQ_STATUS
+    expect: 0x00000008
+  - advance: 20
+  - write: {IRQ_STATUS: {DONE: [3]}}
+  - read: IRQ_STATUS
+    expect: 0
+  - comment: the same with only DESC unmasked and DESC_IRQ_ALL instead of the flag
+  - descriptors: {base: DESC + 0x20, chain: [{src: SRC, dst: DST + 0x100, len: 64}]}
+  - write: {IRQ_MASK: {DESC: [3]}, CH3.CH_DESC_LO: DESC + 0x20}
+  - write: {CH3.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4, DESC_IRQ_ALL: 1}}
+  - wait_irq: {ch: 3, timeout: 100000, expect_t: 600}
+  - read: IRQ_STATUS
+    expect: 0x00000808
+  - advance: 10
+  - write: {IRQ_STATUS: 0x808}
+expect_irq: {3: [[280, 1], [320, 0], [600, 1], [610, 0]]}

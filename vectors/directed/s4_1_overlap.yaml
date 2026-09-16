@@ -1,0 +1,35 @@
+title: Overlapping src/dst follow the forward chunk-by-chunk rule exactly
+spec: "4.1"
+let: {DESC: 0x40000000, A: 0x40010000, B: 0x40011000, C: 0x40012000}
+# a) dst = src + 8, 64 B, BURST=0 (8 B chunks): each chunk re-reads what the previous one wrote,
+#    so the first 8 bytes smear: A[0:72] = orig[0:8] x 9, then orig[72:80] untouched.
+# b) dst = src + 8, 64 B, BURST=4: one atomic 64 B chunk, a plain memmove.
+# c) dst = src - 8, 64 B, BURST=0: a plain memmove downwards.
+# Times: a) 8 + 8x6 = 56 cyc; b) 8 + 20 = 28 cyc; c) 56 cyc. Run back to back on channel 1,
+# each restart 10 ns after the previous completion.
+ops:
+  - fill: {addr: A, len: 128, seed: 5}
+  - fill: {addr: B, len: 128, seed: 5}
+  - fill: {addr: C, len: 128, seed: 5}
+  - descriptors: {base: DESC, chain: [{src: A, dst: A + 8, len: 64}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: B, dst: B + 8, len: 64}]}
+  - descriptors: {base: DESC + 0x40, chain: [{src: C + 8, dst: C, len: 64}]}
+  - write: {IRQ_MASK: {DONE: [1]}, CH1.CH_DESC_LO: DESC, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 0}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 560}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_DESC_LO: DESC + 0x20, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 850}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_DESC_LO: DESC + 0x40, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 0}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 1420}
+  - read_mem:
+      addr: A
+      len: 80
+      expect_equal_to: [{seed: 5, len: 8}, {seed: 5, len: 8}, {seed: 5, len: 8}, {seed: 5, len: 8},
+                        {seed: 5, len: 8}, {seed: 5, len: 8}, {seed: 5, len: 8}, {seed: 5, len: 8},
+                        {seed: 5, len: 8}, {seed: 5, skip: 72, len: 8}]
+  - read_mem: {addr: B, len: 80, expect_equal_to: [{seed: 5, len: 8}, {seed: 5, len: 64},
+                                                   {seed: 5, skip: 72, len: 8}]}
+  - read_mem: {addr: C, len: 80, expect_equal_to: [{seed: 5, skip: 8, len: 64},
+                                                   {seed: 5, skip: 64, len: 16}]}
+  - check: {CH1.CH_STATUS: 0x2, CH1.CH_BYTES_DONE: 64, PERF_BYTES_LO: 192}

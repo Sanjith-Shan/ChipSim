@@ -1,0 +1,21 @@
+title: ERR_CODE 4 DESC_ALIGN - misaligned head (detected at START) and misaligned next pointer
+spec: "4.2, 5.1"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+ops:
+  - fill: {addr: SRC, len: 64, seed: 41}
+  - descriptors: {base: DESC + 0x40, chain: [{src: SRC, dst: DST, len: 64, last: false, next: DESC + 0x70}]}
+  - write: {IRQ_MASK: {ERR: [0]}}
+  - comment: "a) head 8-aligned but not 32-aligned: fails at the instant of the START write (t=0)"
+  - write: {CH0.CH_DESC_LO: DESC + 8, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - check: {CH0.CH_STATUS: 0x00000404, CH0.CH_CUR_DESC_LO: DESC + 8, IRQ_STATUS: {ERR: [0]},
+            PERF_CYCLES_LO: 0}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 0}
+  - advance: 100
+  - write: {IRQ_STATUS: {ERR: [0]}}
+  - comment: "b) good descriptor (28 cyc) whose next is only 16-aligned: fails at 100 + 280"
+  - write: {CH0.CH_DESC_LO: DESC + 0x40, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 380}
+  - check: {CH0.CH_STATUS: {ERROR: 1, ERR_CODE: DESC_ALIGN}, CH0.CH_CUR_DESC_LO: DESC + 0x70,
+            CH0.CH_DESC_COUNT: 1, CH0.CH_BYTES_DONE: 64, PERF_CYCLES_LO: 28}
+  - read_mem: {addr: DST, len: 64, expect_equal_to: {seed: 41, len: 64}}
+expect_irq: {0: [[0, 1], [100, 0], [380, 1]]}

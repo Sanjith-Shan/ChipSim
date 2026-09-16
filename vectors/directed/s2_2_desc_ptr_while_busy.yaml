@@ -1,0 +1,27 @@
+title: CH_DESC_LO/HI writes are ignored while BUSY and accepted when idle
+spec: "2.2"
+let: {DA: 0x40000000, DB: 0x40000100, SRC: 0x40010000, DST: 0x40020000, DSTB: 0x40030000}
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 101}
+  - descriptors: {base: DA, chain: [{src: SRC, dst: DST, len: 1024}]}
+  - descriptors: {base: DB, chain: [{src: SRC, dst: DSTB, len: 64}]}
+  - write: {IRQ_MASK: {DONE: [1]}, CH1.CH_DESC_LO: DA, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 500
+  - write: {CH1.CH_DESC_LO: DB, CH1.CH_DESC_HI: 0x12}
+  - check: {CH1.CH_DESC_LO: DA, CH1.CH_DESC_HI: 0, CH1.CH_CUR_DESC_LO: DA}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 2960}
+  - comment: "a restart uses the unchanged head pointer (ack 10 ns later: set wins at the instant, 4.4)"
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - read: CH1.CH_CUR_DESC_LO
+    expect: DA
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 5930}
+  - comment: when idle the write is accepted
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [1]}, CH1.CH_DESC_LO: DB}
+  - read: CH1.CH_DESC_LO
+    expect: DB
+  - write: {CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 1, timeout: 100000, expect_t: 6220}
+  - check: {CH1.CH_CUR_DESC_LO: DB, CH1.CH_BYTES_DONE: 64, CH1.CH_STATUS: 0x2}
+  - read_mem: {addr: DSTB, len: 64, expect_equal_to: {seed: 101, len: 64}}

@@ -1,0 +1,53 @@
+title: IRQ_STATUS W1C, IRQ_MASK, and the per-channel interrupt line equation
+spec: "2.1, 4.2"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000, FAULT: 0x80000000}
+# line n = (IRQ_STATUS & IRQ_MASK) & (DONE[n] | DESC[n] | ERR[n]) != 0
+ops:
+  - fill: {addr: SRC, len: 64, seed: 111}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 64, irq: 1}]}
+  - comment: status bits are set even when masked; no line rises
+  - write: {CH0.CH_DESC_LO: DESC, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 1000
+  - read: IRQ_STATUS
+    expect: 0x00000101
+  - wait_irq: {ch: 0, timeout: 100, expect_t: 1100, expect_timeout: true, expect_lines: 0}
+  - comment: unmasking a pending bit raises the line at once
+  - write: {IRQ_MASK: {DONE: [0]}}
+  - wait_irq: {ch: 0, timeout: 100, expect_t: 1100, expect_lines: 1}
+  - comment: clearing a different bit (and bits that are not pending or not defined) keeps it high
+  - write: {IRQ_STATUS: {DESC: [0]}}
+  - read: IRQ_STATUS
+    expect: 0x00000001
+  - write: {IRQ_STATUS: 0xFFFFFFFE}
+  - read: IRQ_STATUS
+    expect: 0x00000001
+  - advance: 10
+  - comment: masking DONE while only DESC is enabled drops the line although DONE stays pending
+  - write: {IRQ_MASK: {DESC: [0]}}
+  - check: {IRQ_STATUS: 0x1, IRQ_MASK: 0x100}
+  - advance: 10
+  - write: {IRQ_MASK: {DONE: [0], DESC: [0], ERR: [0]}}
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [0]}}
+  - read: IRQ_STATUS
+    expect: 0
+  - comment: channel 1 fails at 1130 + 60; its line is independent of channel 0's
+  - write: {IRQ_MASK: {DONE: [0], ERR: [1]}, CH1.CH_DESC_LO: FAULT, CH1.CH_CTRL: {ENABLE: 1, START: 1}}
+  - wait_irq: {ch: 0, timeout: 50, expect_t: 1180, expect_timeout: true}
+  - wait_irq: {channels: [0, 1], timeout: 1000, expect_t: 1190, expect_lines: 0x2}
+  - write: {IRQ_STATUS: {ERR: [0], DONE: [1], DESC: [0, 1, 2, 3]}}
+  - read: IRQ_STATUS
+    expect: {ERR: [1], DONE: 0, DESC: 0}
+  - advance: 10
+  - write: {IRQ_MASK: {DONE: [0]}}
+  - advance: 10
+  - write: {IRQ_MASK: {ERR: [1]}}
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [1]}}
+  - check: {IRQ_STATUS: 0, IRQ_MASK: 0x00020000}
+  - wait_irq: {mask: 0xF, timeout: 100, expect_t: 1320, expect_timeout: true, expect_lines: 0}
+expect_irq:
+  0: [[1100, 1], [1110, 0], [1120, 1], [1130, 0]]
+  1: [[1190, 1], [1200, 0], [1210, 1], [1220, 0]]
+  2: []
+  3: []

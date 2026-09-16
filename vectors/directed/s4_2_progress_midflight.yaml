@@ -1,0 +1,23 @@
+title: Mid-flight progress registers with one channel busy (exact per 4.5)
+spec: "4.2, 4.5, 5.1, 7"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# 1024 bytes, BURST=4: fetch ends 60, decode ends 80, chunk k (1..8) completes at 80 + 360k ns.
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 77}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 1024}]}
+  - write: {CH2.CH_DESC_LO: DESC, CH2.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 260
+  - check: {CH2.CH_STATUS: {BUSY: 1}, CH2.CH_BYTES_DONE: 0, CH2.CH_DESC_COUNT: 0,
+            CH2.CH_CUR_DESC_LO: DESC, PERF_BYTES_LO: 0, PERF_CYCLES_LO: 0}
+  - advance: 360
+  - comment: t=620, one chunk done
+  - check: {CH2.CH_BYTES_DONE: 128, PERF_BYTES_LO: 128, CH2.CH_DESC_COUNT: 0}
+  - advance: 1080
+  - comment: t=1700, four chunks done
+  - check: {CH2.CH_BYTES_DONE: 512, CH2.CH_STATUS: {BUSY: 1, DONE: 0}}
+  - read_mem: {addr: DST + 1024, len: 8, expect_equal_to: {zero: 8}}
+  - advance: 1260
+  - comment: t=2960 = 296 cycles, exactly the completion instant
+  - check: {CH2.CH_STATUS: {BUSY: 0, DONE: 1}, CH2.CH_BYTES_DONE: 1024, CH2.CH_DESC_COUNT: 1,
+            PERF_CYCLES_LO: 296, PERF_BYTES_LO: 1024, IRQ_STATUS: {DONE: [2], DESC: 0, ERR: 0}}
+  - read_mem: {addr: DST, len: 1024, expect_equal_to: {seed: 77, len: 1024}}

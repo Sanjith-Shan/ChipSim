@@ -1,0 +1,51 @@
+title: DESC[n] from the descriptor IRQ flag vs CH_CTRL.DESC_IRQ_ALL; DESC and DONE on the same instant
+spec: "2.2, 3, 4.2"
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+# Three 64 B descriptors at BURST=4, 280 ns each. Only d0 has the IRQ flag.
+# Every ack comes 10 ns after the WAIT (set wins at the same instant, spec 4.4).
+ops:
+  - fill: {addr: SRC, len: 64, seed: 121}
+  - descriptors:
+      base: DESC
+      chain:
+        - {src: SRC, dst: DST, len: 64, irq: 1}
+        - {src: SRC, dst: DST + 0x100, len: 64}
+        - {src: SRC, dst: DST + 0x200, len: 64}
+  - write: {IRQ_MASK: {DESC: [2]}, CH2.CH_DESC_LO: DESC}
+  - comment: a) DESC_IRQ_ALL=0 - only d0 raises DESC[2]
+  - write: {CH2.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 280}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - wait_irq: {ch: 2, timeout: 1000, expect_t: 1290, expect_timeout: true}
+  - check: {IRQ_STATUS: {DONE: [2], DESC: 0}, CH2.CH_DESC_COUNT: 3}
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - comment: b) DESC_IRQ_ALL=1 - every descriptor raises DESC[2]
+  - write: {CH2.CH_CTRL: {ENABLE: 1, START: 1, DESC_IRQ_ALL: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 1570}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 1850}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 2130}
+  - comment: the last descriptor's DESC and the chain's DONE are set at the same instant
+  - read: IRQ_STATUS
+    expect: {DESC: [2], DONE: [2]}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - comment: >-
+      c) DESC_IRQ_ALL cleared at 2550, inside d1: it is read when a descriptor completes, so d1 and
+      d2 raise nothing
+  - write: {CH2.CH_CTRL: {ENABLE: 1, START: 1, DESC_IRQ_ALL: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 100000, expect_t: 2420}
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}
+  - advance: 120
+  - write: {CH2.CH_CTRL: {ENABLE: 1, BURST: 4}}
+  - wait_irq: {ch: 2, timeout: 1000, expect_t: 3550, expect_timeout: true}
+  - check: {IRQ_STATUS: {DONE: [2], DESC: 0}, CH2.CH_STATUS: 0x2, CH2.CH_DESC_COUNT: 3}
+  - read_mem: {addr: DST + 0x200, len: 64, expect_equal_to: {seed: 121, len: 64}}
+expect_irq:
+  2: [[280, 1], [290, 0], [1570, 1], [1580, 0], [1850, 1], [1860, 0], [2130, 1], [2140, 0],
+      [2420, 1], [2430, 0]]

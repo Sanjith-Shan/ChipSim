@@ -1,0 +1,37 @@
+title: Two channels busy at once on disjoint memory - only timing-independent results asserted
+spec: "4.5, 5.2"
+profile: contended
+let: {D0: 0x40000000, D1: 0x40100000, S0: 0x40010000, T0: 0x40020000, S1: 0x40110000, T1: 0x40120000}
+# Each channel owns its own descriptors and data (spec 4.5). No mid-flight reads, no expected
+# times: under contention only AT and RTL model the bus, so completion times differ by design.
+ops:
+  - fill: {addr: S0, len: 0x1000, seed: 201}
+  - fill: {addr: S1, len: 0x1000, seed: 202}
+  - descriptors:
+      base: D0
+      chain:
+        - {src: S0, dst: T0, len: 512}
+        - {src: S0 + 0x400, dst: T0 + 0x400, len: 100, irq: 1}
+        - {src: S0 + 0x800, dst: T0 + 0x800, len: 64}
+  - descriptors:
+      base: D1
+      chain:
+        - {src: S1 + 0x10, dst: T1 + 0xFF0, len: 2000}
+        - {src: S1 + 0x900, dst: T1 + 0x2000, len: 8}
+  - write: {IRQ_MASK: {DONE: [0, 1], ERR: [0, 1]}, CH0.CH_DESC_LO: D0, CH1.CH_DESC_LO: D1}
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 2}}
+  - wait_irq: {ch: 0, timeout: 1000000, expect_timeout: false}
+  - wait_irq: {ch: 1, timeout: 1000000, expect_timeout: false}
+  - check: {CH0.CH_STATUS: 0x2, CH0.CH_BYTES_DONE: 676, CH0.CH_DESC_COUNT: 3, CH0.CH_CUR_DESC_LO: D0 + 0x40,
+            CH1.CH_STATUS: 0x2, CH1.CH_BYTES_DONE: 2008, CH1.CH_DESC_COUNT: 2, CH1.CH_CUR_DESC_LO: D1 + 0x20,
+            IRQ_STATUS: {DONE: [0, 1], DESC: [0], ERR: 0}, PERF_BYTES_LO: 2684, PERF_BYTES_HI: 0}
+  - read: PERF_CYCLES_LO
+    timing_dependent: true
+  - read_mem: {addr: T0, len: 512, expect_equal_to: {seed: 201, len: 512}}
+  - read_mem: {addr: T0 + 0x400, len: 104, expect_equal_to: [{seed: 201, skip: 0x400, len: 100}, {zero: 4}]}
+  - read_mem: {addr: T0 + 0x800, len: 64, expect_equal_to: {seed: 201, skip: 0x800, len: 64}}
+  - read_mem: {addr: T1 + 0xFF0, len: 2000, expect_equal_to: {seed: 202, skip: 0x10, len: 2000}}
+  - read_mem: {addr: T1 + 0x2000, len: 8, expect_equal_to: {seed: 202, skip: 0x900, len: 8}}
+  - comment: ack 10 ns after the last WAIT so no bit can have been set at the ack instant (4.4)
+  - advance: 10
+  - write: {IRQ_STATUS: 0x000F0F0F}

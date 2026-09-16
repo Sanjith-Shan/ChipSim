@@ -1,0 +1,53 @@
+title: Same-instant rule - events before accesses, and set wins over a racing W1C
+spec: "4.4, 2.1"
+# Every access below lands on the exact instant of an internal event. A model whose register
+# accesses take bus cycles (the RTL) cannot hit these instants, so it is excluded.
+models_exclude: [rtl]
+let: {DESC: 0x40000000, SRC: 0x40010000, DST: 0x40020000}
+ops:
+  - fill: {addr: SRC, len: 1024, seed: 181}
+  - descriptors: {base: DESC, chain: [{src: SRC, dst: DST, len: 64}]}
+  - descriptors: {base: DESC + 0x20, chain: [{src: SRC, dst: DST + 0x100, len: 64, irq: 1},
+                                             {src: SRC, dst: DST + 0x200, len: 64}]}
+  - descriptors: {base: DESC + 0x60, chain: [{src: SRC, dst: DST + 0x400, len: 1024}]}
+  - write: {IRQ_MASK: {DONE: [0], ERR: [0]}, CH0.CH_DESC_LO: DESC}
+  - comment: "a) the chain finishes at 280: a read at 280 sees the finished state"
+  - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 280, expect_lines: 0x1}
+  - check: {CH0.CH_STATUS: 0x2, CH0.CH_BYTES_DONE: 64, IRQ_STATUS: 0x1}
+  - comment: "a W1C at 280 does not clear DONE, which was set at 280 (set wins); the line stays high"
+  - write: {IRQ_STATUS: {DONE: [0]}}
+  - read: IRQ_STATUS
+    expect: 0x1
+  - wait_irq: {ch: 0, timeout: 0, expect_t: 280, expect_lines: 0x1}
+  - comment: 10 ns later the same W1C clears it
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [0]}}
+  - read: IRQ_STATUS
+    expect: 0
+  - comment: >-
+      b) d0 (IRQ flag) completes at 290 + 280 = 570 and sets DESC[0]; d1 completes at 850 and sets
+      DONE[0]. A W1C of both at 850 clears only DESC (set earlier); DONE survives.
+  - write: {CH0.CH_DESC_LO: DESC + 0x20, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - wait_irq: {ch: 0, timeout: 100000, expect_t: 850}
+  - write: {IRQ_STATUS: {DESC: [0], DONE: [0]}}
+  - read: IRQ_STATUS
+    expect: 0x00000001
+  - advance: 10
+  - write: {IRQ_STATUS: {DONE: [0]}}
+  - comment: >-
+      c) ABORT at 860 + 300 = 1160 raises ERR[0] at that instant; a W1C in the very next write, at the
+      same instant, does not clear it
+  - write: {CH0.CH_DESC_LO: DESC + 0x60, CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
+  - advance: 300
+  - write: {CH0.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}, IRQ_STATUS: {ERR: [0]}}
+  - check: {IRQ_STATUS: 0x00010000, CH0.CH_STATUS: 0x704, CH0.CH_BYTES_DONE: 0}
+  - advance: 10
+  - write: {IRQ_STATUS: {ERR: [0]}}
+  - read: IRQ_STATUS
+    expect: 0
+  - read_mem: {addr: DST + 0x100, len: 64, expect_equal_to: {seed: 181, len: 64}}
+  - read_mem: {addr: DST + 0x200, len: 64, expect_equal_to: {seed: 181, len: 64}}
+  - comment: "chunk 1 of c) was in its write burst at the abort: DST+0x400..0x47F undefined, skip it"
+  - read_mem: {addr: DST + 0x480, len: 896, expect_equal_to: {zero: 896}}
+expect_irq: {0: [[280, 1], [290, 0], [850, 1], [860, 0], [1160, 1], [1170, 0]]}

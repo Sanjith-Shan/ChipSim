@@ -57,7 +57,11 @@ module csdma_regs
   input  logic [NUM_CH-1:0][63:0]      ev_cycles,
 
   // Interrupt lines, level-high, one per channel
-  output logic [NUM_CH-1:0]            irq
+  output logic [NUM_CH-1:0]            irq,
+
+  // Debug read port (zero-time register peek, see below)
+  input  logic [REG_AW-1:0]            dbg_raddr,
+  output logic [31:0]                  dbg_rdata
 );
 
   // ---------------------------------------------------------------------------------------
@@ -223,40 +227,50 @@ module csdma_regs
   assign rd_fire        = s_axil_arvalid && s_axil_arready;
   assign rd_ok          = (s_axil_araddr[1:0] == 2'b00);
 
-  always_comb begin
+  // Register read value at offset `a`, from the current register state. Used by the AXI4-Lite
+  // read channel and by the debug read port, so both always agree.
+  function automatic logic [31:0] reg_read(input logic [REG_AW-1:0] a);
     logic [CH_W-1:0] n;
     ch_status_t      st;
-    n      = s_axil_araddr[7:6];
-    st     = ch_status[n];
-    rd_val = '0;
-    if (s_axil_araddr[11:8] == 4'h0) begin
-      unique case (s_axil_araddr)
-        REG_ID:             rd_val = ID_VALUE;
-        REG_VERSION:        rd_val = VERSION_VALUE;
-        REG_CAPS:           rd_val = CAPS_VALUE;
-        REG_IRQ_STATUS:     rd_val = irq_status_q;
-        REG_IRQ_MASK:       rd_val = irq_mask_q;
-        REG_PERF_CYCLES_LO: rd_val = perf_cycles_q[31:0];
-        REG_PERF_CYCLES_HI: rd_val = perf_cycles_q[63:32];
-        REG_PERF_BYTES_LO:  rd_val = perf_bytes_q[31:0];
-        REG_PERF_BYTES_HI:  rd_val = perf_bytes_q[63:32];
-        default:            rd_val = '0;   // SOFT_RESET reads 0; unlisted offsets RAZ
+    logic [31:0]     v;
+    n  = a[7:6];
+    st = ch_status[n];
+    v  = '0;
+    if (a[11:8] == 4'h0) begin
+      unique case (a)
+        REG_ID:             v = ID_VALUE;
+        REG_VERSION:        v = VERSION_VALUE;
+        REG_CAPS:           v = CAPS_VALUE;
+        REG_IRQ_STATUS:     v = irq_status_q;
+        REG_IRQ_MASK:       v = irq_mask_q;
+        REG_PERF_CYCLES_LO: v = perf_cycles_q[31:0];
+        REG_PERF_CYCLES_HI: v = perf_cycles_q[63:32];
+        REG_PERF_BYTES_LO:  v = perf_bytes_q[31:0];
+        REG_PERF_BYTES_HI:  v = perf_bytes_q[63:32];
+        default:            v = '0;   // SOFT_RESET reads 0; unlisted offsets RAZ
       endcase
-    end else if (s_axil_araddr[11:8] == CH_REGION) begin
-      unique case (s_axil_araddr[5:0])
-        CH_CTRL:        rd_val = 32'({burst_q[n], 3'b000, desc_irq_all_q[n], 3'b000,
-                                      enable_q[n]});
-        CH_STATUS:      rd_val = 32'({st.err_code, 5'b00000, st.error, st.done, st.busy});
-        CH_DESC_LO:     rd_val = head_q[n][31:0];
-        CH_DESC_HI:     rd_val = 32'(head_q[n][ADDR_BITS-1:32]);
-        CH_CUR_DESC_LO: rd_val = st.cur_desc[31:0];
-        CH_CUR_DESC_HI: rd_val = st.cur_desc[63:32];
-        CH_BYTES_DONE:  rd_val = st.bytes_done;
-        CH_DESC_COUNT:  rd_val = 32'(st.desc_count);
-        default:        rd_val = '0;
+    end else if (a[11:8] == CH_REGION) begin
+      unique case (a[5:0])
+        CH_CTRL:        v = 32'({burst_q[n], 3'b000, desc_irq_all_q[n], 3'b000, enable_q[n]});
+        CH_STATUS:      v = 32'({st.err_code, 5'b00000, st.error, st.done, st.busy});
+        CH_DESC_LO:     v = head_q[n][31:0];
+        CH_DESC_HI:     v = 32'(head_q[n][ADDR_BITS-1:32]);
+        CH_CUR_DESC_LO: v = st.cur_desc[31:0];
+        CH_CUR_DESC_HI: v = st.cur_desc[63:32];
+        CH_BYTES_DONE:  v = st.bytes_done;
+        CH_DESC_COUNT:  v = 32'(st.desc_count);
+        default:        v = '0;
       endcase
     end
-  end
+    return v;
+  endfunction
+
+  assign rd_val = reg_read(s_axil_araddr);
+
+  // Debug read port: the value an AXI4-Lite read of `dbg_raddr` would return if sampled now,
+  // with no bus cycle and no side effect (no register has read side effects). It exists for
+  // zero-time "backdoor" reads by a verification environment; tie dbg_raddr to 0 otherwise.
+  assign dbg_rdata = (dbg_raddr[1:0] == 2'b00) ? reg_read(dbg_raddr) : 32'd0;
 
   always_ff @(posedge clk) begin
     if (!rst_n) begin

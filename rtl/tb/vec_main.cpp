@@ -9,10 +9,19 @@
 // vector's `P` lines, then --param (the command line wins).
 //
 // Time: the vector owns time, but register access on the RTL is not zero-time (a write takes
-// 1 cycle, a read 2). The runner keeps the vector clock Tv next to the simulation clock Ts
-// (Ts >= Tv). Register and memory ops advance only Ts; ADV/WAIT then run the simulation only
-// until the *vector* deadline, so the debt is paid back there. After a WAIT that sees an
-// interrupt, Tv catches up with Ts. Every reported `t` is the true simulation time.
+// 1 cycle, a read 2). Three clocks are involved:
+//   sim cycles  every clock edge the RTL sees;
+//   vector time tv: the time the vector has asked for (sum of ADV, WAIT returns);
+//   reported time vt = sim - skew, in cycles; every `t` in the output is vt * 10 ns.
+// While no channel is BUSY nothing observable depends on time (docs/CONTRACT.md), so a
+// register op issued then is free: vt is frozen during it (at the vector's current time) and
+// skew absorbs its cycles. In particular the edge that accepts a START write is vector time
+// "now", so event times are exactly the spec 5.1 times after it. While a channel is BUSY,
+// register reads are zero-time backdoor reads through the RTL's debug read port (the same
+// read function as the AXI4-Lite slave), and writes cost their real cycle: vt runs ahead of
+// tv and ADV/WAIT pay the debt back by running only until their vector deadline. An ADV that
+// is immediately followed by a W stops one cycle early, so that write is *accepted* exactly
+// at the vector time.
 //
 // Exit status: 0 = ran to END; 1 = runtime error (assertion, hang, bad memory op);
 // 2 = bad command line or malformed vector.
@@ -154,7 +163,10 @@ int main(int argc, char** argv) {
       if (seen_other) throw UsageError("line " + std::to_string(op.line) + ": P after other ops");
       if (!params.count(op.args[0]))
         throw UsageError("line " + std::to_string(op.line) + ": unknown parameter " + op.args[0]);
-      params[op.args[0]] = unsigned(parse_dec(op.args[1], op.line));
+      // CONTRACT: numbers are 0x-hex; accept plain decimal too.
+      const std::string& v = op.args[1];
+      params[op.args[0]] = unsigned(v.rfind("0x", 0) == 0 || v.rfind("0X", 0) == 0
+                                        ? parse_hex(v, op.line) : parse_dec(v, op.line));
     }
     for (auto& [k, v] : cli_params) {
       if (!params.count(k)) throw UsageError("unknown parameter " + k);
@@ -183,16 +195,39 @@ int main(int argc, char** argv) {
     cfg.lat_wr     = params["lat_wr"];
     cfg.trace_path = trace_path;
     CsdmaSim sim(cfg);
+
+    // Reported-time bookkeeping (see the header comment).
+    uint64_t tv       = 0;       // vector time, ns
+    uint64_t skew     = 0;       // sim cycles not counted in reported time
+    bool     frozen   = false;   // inside a free (engine idle) register op
+    uint64_t frozen_c = 0;       // reported time during it, cycles
+    uint64_t last_c   = 0;       // latest reported time, cycles (keeps the output monotonic)
+    auto vt_of = [&](uint64_t sim_cycle) -> uint64_t {
+      const uint64_t c = frozen ? frozen_c : sim_cycle - skew;
+      last_c = std::max(last_c, c);
+      return c;
+    };
+    auto vt_now = [&]() { return frozen ? frozen_c : sim.cycle() - skew; };
+    auto begin_reg_op = [&]() {
+      if (sim.busy_mask() != 0) return;
+      frozen   = true;
+      frozen_c = std::max((tv + 9) / 10, last_c);   // snap back to vector time, never backwards
+    };
+    auto end_reg_op = [&]() {
+      if (!frozen) return;
+      skew   = sim.cycle() - frozen_c;
+      frozen = false;
+    };
+
     sim.on_irq = [&](int ch, int level, uint64_t cyc) {
       std::fprintf(out, "{\"k\":\"irq\",\"ch\":%d,\"level\":%d,\"t\":%" PRIu64 "}\n", ch, level,
-                   cyc * 10);
+                   vt_of(cyc) * 10);
     };
     std::fprintf(out,
                  "{\"k\":\"hdr\",\"model\":\"rtl\",\"spec\":\"1.0\",\"params\":"
                  "{\"lat_rd\":%u,\"lat_wr\":%u}}\n",
                  cfg.lat_rd, cfg.lat_wr);
 
-    uint64_t tv = 0;   // vector time, ns
     uint64_t n_ops = 0;
     for (size_t i = 0; i < ops.size(); ++i) {
       const Op& op = ops[i];
@@ -201,13 +236,25 @@ int main(int argc, char** argv) {
       if (op.name == "P") {
         continue;
       } else if (op.name == "W") {
+        begin_reg_op();
         sim.write(uint32_t(parse_hex(op.args[0], ln)), uint32_t(parse_hex(op.args[1], ln)));
+        end_reg_op();
       } else if (op.name == "R") {
         const uint32_t off = uint32_t(parse_hex(op.args[0], ln));
-        uint64_t sampled = 0;
-        const uint32_t v = sim.read(off, &sampled);
+        uint32_t v  = 0;
+        uint64_t ts = 0;
+        if (sim.busy_mask() != 0) {   // busy: zero-time backdoor read at the current instant
+          v  = sim.peek_reg(off);
+          ts = vt_of(sim.cycle());
+        } else {                      // idle: a real bus read, free in vector time
+          uint64_t sampled = 0;
+          begin_reg_op();
+          v  = sim.read(off, &sampled);
+          ts = vt_of(sampled);
+          end_reg_op();
+        }
         std::fprintf(out, "{\"k\":\"R\",\"i\":%zu,\"off\":\"0x%x\",\"val\":\"0x%08x\",\"t\":%" PRIu64 "}\n",
-                     i, off, v, sampled * 10);
+                     i, off, v, ts * 10);
       } else if (op.name == "MW") {
         const uint64_t addr = parse_hex(op.args[0], ln);
         const std::string& hx = op.args[1];
@@ -240,26 +287,31 @@ int main(int argc, char** argv) {
         std::fprintf(out, "}\n");
       } else if (op.name == "ADV") {
         tv += parse_dec(op.args[0], ln);
-        while (sim.time_ns() < tv) sim.tick();
+        // A following W is accepted one edge after it is driven: start driving it one cycle
+        // early so it lands exactly at tv (only matters while busy; idle writes are free).
+        const bool next_w = i + 1 < ops.size() && ops[i + 1].name == "W";
+        const uint64_t stop = (next_w && tv >= 10) ? tv - 10 : tv;
+        while (vt_now() * 10 < stop) sim.tick();
       } else if (op.name == "WAIT") {
         const unsigned mask     = unsigned(parse_hex(op.args[0], ln)) & 0xF;
         const uint64_t deadline = tv + parse_dec(op.args[1], ln);
         bool timeout = false;
         while (!(sim.irq() & mask)) {
-          if (sim.time_ns() >= deadline) {
+          if (vt_now() * 10 >= deadline) {
             timeout = true;
             break;
           }
           sim.tick();
         }
-        tv = timeout ? deadline : std::max(tv, sim.time_ns());
+        const uint64_t t = vt_of(sim.cycle()) * 10;
+        tv = timeout ? deadline : std::max(tv, t);
         std::fprintf(out, "{\"k\":\"WAIT\",\"i\":%zu,\"t\":%" PRIu64 ",\"lines\":\"0x%x\",\"timeout\":%s}\n",
-                     i, sim.time_ns(), unsigned(sim.irq() & mask), timeout ? "true" : "false");
+                     i, t, unsigned(sim.irq() & mask), timeout ? "true" : "false");
       } else if (op.name == "END") {
         const double wall =
             std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count();
         std::fprintf(out, "{\"k\":\"end\",\"t\":%" PRIu64 ",\"wall_s\":%.6f,\"ops\":%" PRIu64 "}\n",
-                     sim.time_ns(), wall, n_ops);
+                     vt_of(sim.cycle()) * 10, wall, n_ops);
         break;
       }
     }

@@ -74,7 +74,12 @@ module csdma_top
   input  logic [1:0]            m_axi_bresp,
 
   // Interrupts, level-high, one per channel
-  output logic [NUM_CH-1:0]     irq
+  output logic [NUM_CH-1:0]     irq,
+
+  // Debug read port: combinational register peek for verification backdoor reads (tie
+  // dbg_raddr to 0 when unused). Same read function as the AXI4-Lite slave.
+  input  logic [REG_AW-1:0]     dbg_raddr,
+  output logic [31:0]           dbg_rdata
 );
 
   // Register block <-> channels
@@ -106,6 +111,11 @@ module csdma_top
   logic [NUM_CH-1:0]                ch_wr_resp_valid;
   logic                             wr_err;
 
+  // Per-channel BUSY, public for the vector runner's time model (docs/CONTRACT.md: register
+  // ops are free while the whole engine is idle). Observation only.
+  logic [NUM_CH-1:0]                ch_busy /*verilator public_flat_rd*/;
+  always_comb for (int n = 0; n < NUM_CH; n++) ch_busy[n] = ch_status[n].busy;
+
   csdma_regs u_regs (
     .clk, .rst_n,
     .s_axil_awvalid, .s_axil_awready, .s_axil_awaddr,
@@ -116,7 +126,8 @@ module csdma_top
     .soft_rst,
     .ch_desc_irq_all, .ch_burst, .ch_head, .ch_start_wr, .ch_abort_wr,
     .ch_status, .ch_busy_ev, .ev_done, .ev_desc, .ev_err, .ev_bytes, .ev_cycles,
-    .irq
+    .irq,
+    .dbg_raddr, .dbg_rdata
   );
 
   for (genvar n = 0; n < NUM_CH; n++) begin : g_ch

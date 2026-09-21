@@ -40,6 +40,23 @@ Area: `rtl/` (SystemVerilog DMA, Verilator bench, `chipsim_rtl_vec`).
    match. Fix: `-DCSDMA_VERILATOR_EXTRA=-Wno-fatal` and a fresh build tree per mutant;
    separator `@`. After the fix all 6 mutants are caught by tests or SVA.
 
+7. **Vector runner reported every time shifted by the setup register ops.** Symptom: first
+   cross-check, 25 of 29 directed vectors diverged; e.g. `s4_2_single_transfer` irq edges
+   `[[840,1],[1090,0]]` vs `[[800,1],[810,0]]`, first `R` at 60 ns instead of 0. Caught by:
+   cross-check (spec-py vs rtl). Root cause: `chipsim_rtl_vec` charged every register access's
+   bus cycles (write 1, read 2) to reported time, even while the engine was idle and nothing
+   depended on time; so `START` was accepted 6-7 cycles late, and reads while busy built a
+   debt an `ADV 10` could not repay. Fix: (a) the contract's rule that ops issued while every
+   channel is idle are free: the reported clock is frozen during them and the `START` accept
+   edge is vector time "now"; (b) reads while busy go through a new zero-time debug read
+   port (same `reg_read()` as the AXI4-Lite slave, checked against it by the new
+   `debug_port_matches_bus` test); (c) an `ADV` followed by a `W` stops one cycle early so
+   the write is accepted at the vector time. Result: 28 of 29 vectors clean.
+8. **`P lat_rd 0x3` rejected.** Symptom: `s5_1_latency_params` failed with `line 4: bad decimal
+   '0x3'`. Caught by: cross-check. Root cause: the runner parsed `P` values as decimal, but
+   CONTRACT.md says numbers are `0x` hex (only `ns` values are decimal). Fix: accept `0x` hex
+   and plain decimal; `tests/vec/error_and_time.vec` now uses one of each.
+
 ## Spec ambiguities (v1.0) and the reading the RTL takes
 
 1. **Same-edge ordering.** A register write and an internal event (chunk completion, failure,
@@ -67,7 +84,15 @@ Area: `rtl/` (SystemVerilog DMA, Verilator bench, `chipsim_rtl_vec`).
    aborted descriptor's destination; 4.4 says destination bytes are guaranteed "after the
    channel leaves `BUSY`", which arguably makes it visible. Suggested spec fix: say the
    in-flight chunk's destination bytes are undefined after an abort or soft reset.
-   A new `START` after such an abort waits for the orphaned burst to finish (a few cycles).
+   A new `START` after such an abort waits for the orphaned burst to finish, which is a
+   **timing difference vs 5.1** (fetch "begins at the instant of the START write"): up to
+   `LAT_RD + 16` / `LAT_WR + 16` cycles, also in `PERF_CYCLES`. Seen in the cross-check on
+   `s2_2_start_gating`: ABORT+START 26 cycles into chunk 2 (write burst in flight, 10 cycles
+   to BRESP) -> completion 6830 ns vs 6730 ns, `PERF_CYCLES_LO` 672 vs 662; every other
+   record identical. Not changed in the RTL: a real AXI master cannot drop a burst. Suggested
+   spec fix: state that after an abort or soft reset the next fetch may wait for the bus
+   master's in-flight burst to finish, and give the cross-check a tolerance for it (or make
+   vectors not restart within one burst of an abort).
 6. **`LAT_RD` / `LAT_WR` range.** Not given. The RTL memory model needs `>= 1` (one edge
    between an AXI address handshake and its first data/response). `chipsim_rtl_vec` rejects 0
    with exit code 2.

@@ -67,6 +67,10 @@ class CsdmaSim {
   unsigned last_bresp() const { return last_bresp_; }   // of the most recent completed write
 
   uint8_t irq() const { return irq_; }
+  uint8_t busy_mask() const;   // CH_STATUS.BUSY of every channel (observation only)
+  // Zero-time backdoor read through the RTL's debug read port: the value a bus read issued
+  // now would return, without spending a cycle. Registers have no read side effects.
+  uint32_t peek_reg(uint32_t off);
   AxiMem& mem() { return *mem_; }
 
   // Observers

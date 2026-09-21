@@ -11,7 +11,7 @@ contention (spec 5.2). Simulation only: it has not been run on an FPGA or silico
 | Path | What |
 |---|---|
 | `src/csdma_pkg.sv` | Constants (register map, field positions, error codes), internal types |
-| `src/csdma_regs.sv` | AXI4-Lite slave, register file, `IRQ_STATUS`/`IRQ_MASK`, PERF counters, irq lines |
+| `src/csdma_regs.sv` | AXI4-Lite slave, register file, `IRQ_STATUS`/`IRQ_MASK`, PERF counters, irq lines, debug read port |
 | `src/csdma_channel.sv` | Per-channel descriptor-walk FSM (spec section 4) with a 16 x 64-bit chunk buffer |
 | `src/csdma_arbiter.sv` | Round-robin arbiter, pointer starts at channel 0 |
 | `src/csdma_axi_master.sv` | Shared AXI4 master: one burst on the bus at a time, abort draining |
@@ -129,14 +129,26 @@ Every case is exact. There is no extra cycle anywhere, because (a) START/ABORT a
 accepting edge, (b) the bus master issues a granted request in the same cycle, and (c) the
 memory model's `LAT_RD`/`LAT_WR` are defined as seen by the master (see `tb/axi_mem.h`).
 
-**What does differ from a zero-time model is register access**: on this AXI4-Lite interface a
-write is accepted one cycle after it is driven and a read takes two cycles. In a vector, the
-`START` write is therefore accepted `1 + (cycles of earlier register ops)` cycles after the
-vector time it is issued at, and every later event is shifted by that amount (e.g.
-`tests/vec/basic.vec`: four writes, `START` accepted at 40 ns, irq at 840 ns instead of
-800 ns). `chipsim_rtl_vec` pays this debt back at the next `ADV`/`WAIT` deadline and reports
-true times (docs/CONTRACT.md). This is the "register-access latency of its bus interface"
-tolerance of spec 5.2.
+**Register access in vectors.** On the AXI4-Lite interface a write is accepted one cycle
+after it is driven and a read takes two cycles. `chipsim_rtl_vec` keeps this out of the
+reported time where the contract allows (docs/CONTRACT.md, "Time model"):
+
+- while no channel is `BUSY`, register ops are real bus accesses but free in vector time, so
+  a `START` is accepted at vector time "now" and events land exactly at the 5.1 times;
+- while a channel is `BUSY`, `R` is a zero-time backdoor read through the debug read port
+  (`dbg_raddr`/`dbg_rdata`, the same `reg_read()` function as the AXI4-Lite slave; the
+  `debug_port_matches_bus` test checks them against each other on every register, 3283
+  times, during a 2-channel transfer); `W` is a real bus write costing one cycle;
+- an `ADV` immediately followed by a `W` stops one cycle early, so the write is accepted
+  exactly at the vector time. A `W` right after a `WAIT` lands one cycle (10 ns) late.
+
+**Known timing difference vs the spec: restart after an abort.** An `ABORT` (or soft reset)
+cannot recall a burst already on the AXI bus. If a new `START` follows while that orphaned
+burst is still running, its first fetch waits until the burst ends: up to `LAT_RD + 16` or
+`LAT_WR + 16` cycles, also counted in `PERF_CYCLES`. Measured in the directed vector
+`s2_2_start_gating` (ABORT+START 26 cycles into a chunk, during its write burst): +10 cycles
+(+100 ns) on the restarted chain's completion, `PERF_CYCLES_LO` 672 vs 662. Spec 4.3/5.1
+assume the fetch starts at the instant of the `START`; see `docs/bugs/rtl.md`.
 
 ## Contention
 
@@ -155,9 +167,13 @@ scripts/build_rtl.sh --test     # lint + build + unit tests + vector smoke test
 rtl/tests/mutants.sh            # slow: 6 deliberate RTL bugs, each must be caught
 ```
 
-Last run (2026-12-04, Verilator 5.020): `--test` -> 17 tests / 1181 checks passed, timing table
+Last run (2026-12-04, Verilator 5.020): `--test` -> 18 tests / 4464 checks passed, timing table
 all 0, `vec smoke: 40/40 checks passed`; `mutants.sh` -> 6/6 CAUGHT (one by SVA
 `a_chunk_geom`, five by test checks).
+
+Cross-check against the Python spec model (directed vectors):
+`python3 -m harness.crosscheck --models spec-py,rtl --vectors vectors/directed -j 3 --out results/crosscheck/rtl-dbg`
+-> 28 of 29 vectors clean; the one divergence is the abort-restart case above.
 
 ## Runner
 
@@ -165,9 +181,9 @@ all 0, `vec smoke: 40/40 checks passed`; `mutants.sh` -> 6/6 CAUGHT (one by SVA
 chipsim_rtl_vec --vec in.vec --out out.jsonl [--param lat_rd=N --param lat_wr=N] [--trace file.fst]
 ```
 
-Exit 0 = ran to `END`; 1 = runtime error (failed SVA, hang, memory op outside RAM);
+Time model: see "Register access in vectors" above. Exit 0 = ran to `END`; 1 = runtime error (failed SVA, hang, memory op outside RAM);
 2 = bad command line or malformed vector (including `lat_rd`/`lat_wr` = 0, which an AXI
-memory cannot do). `--param` overrides the vector's `P` lines.
+memory cannot do). `P` values may be `0x` hex or decimal; `--param` overrides them.
 
 ## Waveforms
 

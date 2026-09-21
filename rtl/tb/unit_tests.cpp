@@ -926,6 +926,36 @@ void test_desc_write_while_busy() {
   CHECK_EQ(b.rd(chreg(0, CSDMA_CH_BYTES_DONE)), 8192);
 }
 
+// The debug read port (used by chipsim_rtl_vec for zero-time reads while busy) returns
+// exactly what an AXI4-Lite read issued in the same cycle returns, for every register.
+void test_debug_port_matches_bus() {
+  Bench b;
+  put_desc(b.sim, kRam, {kRam + 0x10000, kRam + 0x20000, 3000, F_IRQ, kRam + 0x20});
+  put_desc(b.sim, kRam + 0x20, {kRam + 0x11000, kRam + 0x21000, 5000, F_LAST, 0});
+  put_desc(b.sim, kRam + 0x40, {kRam + 0x30000, kRam + 0x40000, 7000, F_LAST, 0});
+  b.wr(CSDMA_IRQ_MASK, CSDMA_IRQ_VALID_MASK);
+  b.start(0, kRam, 3);
+  b.start(2, kRam + 0x40, 4);
+  std::vector<uint32_t> offs;
+  for (uint32_t o = 0; o < 0x40; o += 4) offs.push_back(o);
+  for (int ch = 0; ch < 4; ++ch)
+    for (uint32_t r = 0; r < CSDMA_CH_STRIDE; r += 4) offs.push_back(chreg(ch, r));
+  offs.push_back(0x7F0);
+  offs.push_back(CSDMA_ID + 2);   // misaligned: both give 0
+  unsigned n = 0;
+  for (int round = 0; round < 40; ++round) {
+    for (uint32_t off : offs) {
+      const uint32_t peek = b.sim.peek_reg(off);
+      CHECK_EQ(b.sim.read(off), peek);
+      ++n;
+    }
+    b.sim.tick(37);
+  }
+  CHECK(n > 1000);
+  CHECK_EQ(b.wait_idle(0), status_done());
+  CHECK_EQ(b.wait_idle(2), status_done());
+}
+
 struct Test {
   const char* name;
   void (*fn)();
@@ -948,6 +978,7 @@ const Test kTests[] = {
     {"contention_4ch", test_contention_4},
     {"soft_reset", test_soft_reset},
     {"desc_write_while_busy", test_desc_write_while_busy},
+    {"debug_port_matches_bus", test_debug_port_matches_bus},
 };
 
 }  // namespace

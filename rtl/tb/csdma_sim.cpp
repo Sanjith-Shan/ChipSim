@@ -161,6 +161,14 @@ void CsdmaSim::sample_and_clock() {
   if (ctx_->gotFinish()) throw std::runtime_error("simulation stopped ($stop/$finish)");
 }
 
+uint32_t CsdmaSim::peek_reg(uint32_t off) {
+  top_->dbg_raddr = off & 0xFFF;
+  top_->eval();   // combinational only: the clock does not change
+  return top_->dbg_rdata;
+}
+
+uint8_t CsdmaSim::busy_mask() const { return top_->rootp->csdma_top__DOT__ch_busy; }
+
 void CsdmaSim::tick(uint64_t n) {
   for (uint64_t i = 0; i < n; ++i) sample_and_clock();
 }

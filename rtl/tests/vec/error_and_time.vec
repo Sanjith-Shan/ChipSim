@@ -1,6 +1,6 @@
-# Smoke vector: DESC_ALIGN at the START instant on channel 1, then ADV pays back the
-# register-access debt. Checked by ../vec_smoke.py.
-P lat_rd 3
+# Smoke vector: DESC_ALIGN at the START instant on channel 1 (setup writes are free while
+# idle), hex and decimal P values, ADV/WAIT on vector time. Checked by ../vec_smoke.py.
+P lat_rd 0x3
 P lat_wr 1
 W 0x014 0x000f0f0f
 W 0x148 0x40000010

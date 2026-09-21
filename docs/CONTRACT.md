@@ -86,6 +86,10 @@ Time model: the vector owns simulated time. `W`, `R`, `MW`, `MF`, `MR` take zero
 access (RTL) take the cycles they need and deduct them from the next `ADV`/`WAIT`, and report
 their own timestamps truthfully.
 
+While every channel is idle, nothing observable depends on time. So for such runners, register
+and memory ops issued while the whole engine is idle are free: they do not advance the reported
+vector time. The cycle on which a `START` write is accepted is vector time "now".
+
 Vector rules (the compiler enforces what it can, the generator enforces all):
 - Memory ops touch only vector-platform RAM (`0x4000_0000`, 128 MiB).
 - `MR` is only issued when the result is defined by the spec (REGISTERS.md 4.5). In particular,

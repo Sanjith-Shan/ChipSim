@@ -242,6 +242,12 @@ All channels share one bus master port. A burst holds the bus from request to la
 bursts from different channels never overlap. Arbitration is round-robin, starting from
 channel 0 after reset. Decode time (`T_DEC`) does not need the bus.
 
+**Leftover bursts.** A burst cannot be recalled once it is on the bus. When a channel is
+aborted, or the block is soft reset, a burst already in flight still holds the bus until its
+last beat (at most `max(LAT_RD, LAT_WR) + 16` cycles). Anything that needs the bus next, such
+as the first fetch of a new `START`, waits for it. This is bus contention like any other, so
+only the models that model contention show it.
+
 How each model treats this:
 
 | Model | Timing |
@@ -306,3 +312,6 @@ model must follow this spec exactly. Injection is never used in the cross-check.
   set-wins for W1C (new 4.4), the in-flight chunk's destination is undefined after abort or
   reset (was "writes nothing", which a real bus cannot guarantee), `BURST` sampling point,
   `LAT_RD`/`LAT_WR` >= 1. Old section 4.4 is now 4.5.
+- 1.0, clarification (2026-12-04), found by the cross-check (RTL vs the reference-timing
+  models on `s2_2_start_gating`): a leftover burst after abort or reset delays the next
+  bus user (5.2).

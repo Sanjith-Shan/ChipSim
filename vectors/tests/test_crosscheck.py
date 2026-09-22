@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 from harness.crosscheck.cli import main as crosscheck_main
@@ -70,7 +71,7 @@ def test_compare_classes_and_tolerances() -> None:
     assert compare(ops, side, a, b, tol_ns=50, contended=False).diffs == []
     assert {d.cls for d in compare(ops, side, a, b, tol_ns=0, contended=False).diffs} == {"timing"}
     assert compare(ops, side, a, b, tol_ns=0, contended=True).diffs == []
-    assert Tolerances().ns("sc-at", "rtl") == 50 and Tolerances().ns("qemu", "sc-lt") == 0
+    assert Tolerances().ns("sc-at", "rtl") == 10 and Tolerances().ns("qemu", "sc-lt") == 0
     assert Tolerances({"rtl": 20}).ns("rtl", "qemu") == 20
 
 
@@ -116,3 +117,26 @@ def test_shrinker_validity_rejects_undefined_reads(directed_vecs: Path) -> None:
     assert valid(ops)
     end = ops.pop()
     assert not valid(ops + [MR(0x40020080, 8), end])
+
+
+DELAYED_RUNNER = f"{sys.executable} -m vectors.tests.delayed_start"
+
+
+def test_leftover_restart_vector_is_exact_on_reference_models_only(directed_vecs: Path,
+                                                                   tmp_path: Path) -> None:
+    """s2_2_start_gating restarts inside a leftover-burst window (spec 5.2). A model that
+    delays that START is right if it models contention (rtl, sc-at) and wrong otherwise."""
+    d = tmp_path / "v"
+    d.mkdir()
+    for suffix in (".vec", ".expect.json"):
+        shutil.copy(directed_vecs / f"s2_2_start_gating{suffix}", d)
+    vecs = collect_vectors([d], tmp_path / "c")
+    assert vecs[0].leftover
+    ok = run_crosscheck(["spec-py", "rtl", "sc-at"], vecs, tmp_path / "ok",
+                        runner_overrides={"rtl": DELAYED_RUNNER, "sc-at": DELAYED_RUNNER},
+                        quiet=True)
+    assert ok["divergences_total"] == 0
+    assert ok["timing_leftover_report"]["rtl:sc-at"]["max_abs_ns"] == 0
+    bad = run_crosscheck(["spec-py", "qemu"], vecs, tmp_path / "bad",
+                         runner_overrides={"qemu": DELAYED_RUNNER}, quiet=True)
+    assert {"timing", "reg_value", "expect"} <= set(bad["divergences_by_class"])

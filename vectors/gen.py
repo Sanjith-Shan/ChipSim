@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from vectors.execute import Executor
+from vectors.timing_class import classify
 from vectors.specmodel import (CH_BASE, CH_CTRL, CH_CUR_DESC_HI, CH_CUR_DESC_LO, CH_DESC_COUNT,
                                CH_DESC_HI, CH_DESC_LO, CH_BYTES_DONE, CH_STATUS, CH_STRIDE,
                                CLK_NS, F_IRQ, F_LAST, IRQ_VALID, NUM_CH, PAGE, RAM_BASE, RAM_SIZE,
@@ -80,6 +81,9 @@ class Knobs:
     concurrency: dict[str, float] = field(default_factory=lambda: {"2": 3, "3": 2, "4": 2})
     stagger_prob: float = 0.3         # contended: small gaps between the STARTs
     margin_ns: int = 30
+    # single profile: chance to START inside a leftover-burst window (spec 5.2) on purpose. Such
+    # a vector moves to the "leftover" timing class (times exact only on reference-timing models)
+    leftover_restart_prob: float = 0.0
 
 
 def weighted(rng: random.Random, table: dict[str, float]) -> str:
@@ -133,6 +137,7 @@ class VectorBuilder:
         self.rng, self.k, self.profile = rng, knobs, profile
         self.ops: list[Op] = []
         self.timing_dependent: list[int] = []
+        self.busy_write_pending = False  # a write was issued while busy in this time step
         params = {"lat_rd": 2, "lat_wr": 2}
         if rng.random() < knobs.lat_params_prob:
             params = {"lat_rd": rng.randint(1, 5), "lat_wr": rng.randint(1, 5)}
@@ -150,14 +155,21 @@ class VectorBuilder:
         self.ex.step(op)
 
     def write(self, off: int, val: int, comment: str = "") -> None:
+        self.model.read_reg(0)  # bring the model up to `now`
+        if self.model.busy_mask() and self.busy_write_pending and self.profile != "contended":
+            # A model with a register bus (the RTL) pays one cycle per write issued while a
+            # channel is busy. One such write per time step keeps every record within one
+            # cycle of reference timing, which is what the cross-check tolerance assumes.
+            self.advance(CLK_NS)
         if off == REG_IRQ_STATUS:
-            self.model.read_reg(0)  # bring the model up to `now`
             if any(t == self.now for t in self.model.irq_set_t.values()):
                 # spec 4.4: a W1C at the instant a bit is set does not clear it. Vectors stay
                 # off that race so models with register-access latency agree (directed
                 # vectors cover the race itself).
                 self.advance(CLK_NS)
+        busy = bool(self.model.busy_mask())
         self.emit(W(off, val, comment))
+        self.busy_write_pending = busy
 
     def read(self, off: int, timing_dependent: bool = False) -> None:
         if timing_dependent:
@@ -168,6 +180,7 @@ class VectorBuilder:
         assert ns >= 0 and ns % CLK_NS == 0, ns
         if ns:
             self.emit(ADV(ns))
+            self.busy_write_pending = False
 
     @property
     def now(self) -> int:
@@ -425,17 +438,30 @@ class VectorBuilder:
                     if self.model.lines() >> ch & 1:  # high from a DESC bit: clear it first
                         self.write(REG_IRQ_STATUS, irq_desc(ch))
                     self.emit(WAIT(1 << ch, timeout))
+                    self.busy_write_pending = False
                 else:
                     _, end = self.future_events(ch)
                     self.advance(max(0, end - self.now) + CLK_NS * self.rng.randint(0, 10))
             assert not self.model.ch[ch].busy, "generator failed to drain a channel"
 
-    def single_episode(self) -> None:
+    def single_episode(self, force_cut: bool = False) -> None:
+        """One channel, start to idle. `force_cut` ends it with a mid-flight ABORT or
+        SOFT_RESET (the leftover profile uses it to open a leftover-burst window)."""
         rng, k = self.rng, self.k
         ch = rng.randrange(NUM_CH)
         self.write(REG_IRQ_STATUS, irq_all(ch))  # start each episode with a clean line
         if rng.random() < 0.5:
             self.write(REG_IRQ_MASK, self.mask_value([ch]))
+        restart_in_window = False
+        if self.model.leftover_window_open():
+            if self.profile == "leftover" or rng.random() < k.leftover_restart_prob:
+                # START while a cut-off burst still holds the bus: rtl/sc-at start late (5.2).
+                # Only WAIT-driven, timing-independent observation from here on.
+                restart_in_window = True
+                self.write(REG_IRQ_MASK, irq_done(ch) | irq_err(ch),
+                           "restart inside a leftover-burst window (spec 5.2)")
+            else:
+                self.advance(self.model.leftover_until - self.now)  # let the burst drain
         chain = self.build_chain()
         ctrl = self.program(ch, chain)
         if rng.random() < k.ignored_write_prob:
@@ -447,8 +473,11 @@ class VectorBuilder:
         ended = False
         actions = {"read": 5.0, "ignored": k.ignored_write_prob * 10, "burst": k.burst_change_prob * 10,
                    "abort": k.abort_prob * 10, "reset": k.soft_reset_prob * 10}
-        for _ in range(rng.randint(0, 3)):  # mid-flight actions, in time order
-            if not self.model.ch[ch].busy or rng.random() > k.midflight_prob:
+        if force_cut:
+            actions = {"abort": 3.0, "reset": 1.0}
+        rounds = 0 if restart_in_window else (1 if force_cut else rng.randint(0, 3))
+        for _ in range(rounds):  # mid-flight actions, in time order
+            if not self.model.ch[ch].busy or (not force_cut and rng.random() > k.midflight_prob):
                 break
             t = self.safe_time(ch, self.now + CLK_NS, end)
             if t is None:
@@ -518,6 +547,14 @@ class VectorBuilder:
 
     def build(self) -> list[Op]:
         lo, hi = self.k.episodes
+        if self.profile == "leftover":
+            # cut a transfer off mid-burst, restart inside the leftover window, then go on
+            for _ in range(8):
+                self.single_episode(force_cut=True)
+                if self.model.leftover_window_open():
+                    break
+            self.single_episode()
+            lo, hi = 0, 1
         for _ in range(self.rng.randint(lo, hi)):
             if self.profile == "contended":
                 self.contended_episode()
@@ -535,13 +572,15 @@ def sidecar_for(ops: list[Op], records: list[dict], profile: str, name: str,
     td = set(timing_dependent)
     expect: dict[str, dict[str, Any]] = {}
     for r in records:
-        if r["k"] == "R" and r["i"] not in td:
+        if r["k"] == "R" and (profile != "contended" or r["i"] not in td):
+            # leftover vectors keep timing-dependent reads: exact on reference-timing models,
+            # skipped by the cross-check on contention-modelling ones
             expect[str(r["i"])] = {"k": "R", "val": r["val"], "mask": "0xffffffff"}
         elif r["k"] == "MR":
             expect[str(r["i"])] = {"k": "MR", "hash": r["hash"], **({"hex": r["hex"]} if "hex" in r else {})}
         elif r["k"] == "WAIT":
             e: dict[str, Any] = {"k": "WAIT", "timeout": r["timeout"]}
-            if profile == "single":
+            if profile != "contended":  # leftover vectors: exact on reference-timing models
                 e.update(t=r["t"], lines=r["lines"])
             expect[str(r["i"])] = e
     irq: dict[str, list[list[int]]] = {str(c): [] for c in range(NUM_CH)}
@@ -560,8 +599,12 @@ def generate_one(seed: int, index: int, profile: str, knobs: Knobs) -> tuple[str
     name = f"rand_{profile}_s{seed}_{index:05d}"
     from vectors.execute import execute
     records = execute(ops)
-    side = sidecar_for(ops, records, profile, name, b.timing_dependent,
-                       {"seed": seed, "index": index})
+    tc = classify(ops)
+    meta: dict[str, Any] = {"seed": seed, "index": index, "timing_class": tc.name}
+    if tc.leftover_restarts:
+        meta["leftover_restarts"] = tc.leftover_restarts
+    side = sidecar_for(ops, records, profile, name,
+                       sorted(set(b.timing_dependent) | set(tc.timing_dependent)), meta)
     return name, ops, side
 
 
@@ -588,8 +631,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--count", type=int, default=50)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--profile", choices=("single", "contended", "mixed"), default="mixed",
-                    help="mixed: every 4th vector is contended")
+    ap.add_argument("--profile", choices=("single", "contended", "leftover", "mixed"),
+                    default="mixed",
+                    help="mixed: vector i is contended when i%%4==3, leftover when i%%8==5, "
+                         "else single")
     ap.add_argument("--knob", action="append", default=[], help="name=JSON value, e.g. abort_prob=0.5")
     ap.add_argument("--until-covered", action="store_true",
                     help="keep generating until every random-closable coverage bin is hit")
@@ -605,7 +650,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     made = 0
     for i in range(limit):
         profile = args.profile if args.profile != "mixed" else \
-            ("contended" if i % 4 == 3 else "single")
+            ("contended" if i % 4 == 3 else "leftover" if i % 8 == 5 else "single")
         name, ops, side = generate_one(args.seed, i, profile, knobs)
         write_vector(args.out, name, ops, side)
         made += 1

@@ -51,16 +51,22 @@ def _check_op(i: int, op: Op | None, exp: Mapping[str, Any], rec: dict | None,
 
 
 def check_records_at(ops: list[Op], sidecar: Mapping[str, Any], records: list[dict],
-                     time_tol_ns: int | None = 0) -> list[Problem]:
+                     time_tol_ns: int | None = 0,
+                     skip_timing_dependent: bool = False) -> list[Problem]:
     """Every unmet expectation, with the op index it belongs to.
 
-    `time_tol_ns=None` skips expected times entirely (used for contended vectors)."""
+    `time_tol_ns=None` skips expected times entirely and `skip_timing_dependent` skips the
+    reads the sidecar marks timing-dependent (contended vectors, and leftover-burst vectors on
+    models that model contention)."""
+    skip = set(sidecar.get("timing_dependent", [])) if skip_timing_dependent else set()
     problems: list[Problem] = []
     if not records or records[-1].get("k") != "end":
         problems.append((None, "result has no `end` record (runner did not reach END)"))
     by_i = records_by_index(records)
     for key, exp in sidecar.get("expect", {}).items():
         i = int(key)
+        if i in skip:
+            continue
         op = ops[i] if i < len(ops) else None
         problems += [(i, msg) for msg in _check_op(i, op, exp, by_i.get(i), time_tol_ns)]
     for ch, want in sidecar.get("irq", {}).items():

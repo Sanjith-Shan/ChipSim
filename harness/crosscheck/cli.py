@@ -67,6 +67,7 @@ def run_crosscheck(models: list[str], vectors: list[Vector], out: Path, jobs: in
     divergences: list[dict[str, Any]] = []
     pair_deltas: dict[str, list[int]] = {f"{a}:{b}": [] for a, b in itertools.combinations(models, 2)}
     contended_deltas: dict[str, list[int]] = {}
+    leftover_deltas: dict[str, list[int]] = {}
     bundles = 0
     clean_vectors = 0
     for v in vectors:
@@ -77,19 +78,26 @@ def run_crosscheck(models: list[str], vectors: list[Vector], out: Path, jobs: in
             if not r.ok:
                 vec_diffs.append((m, m, [Diff("runner_error", None, r.error)]))
             elif v.sidecar is not None:
-                t = None if v.contended else tol.ns(m, "spec-py")
-                problems = check_records_at(v.ops, v.sidecar, r.records, t)
+                free = v.timing_free(m, CONTENTION_AWARE)
+                t = None if free else tol.ns(m, "spec-py")
+                problems = check_records_at(v.ops, v.sidecar, r.records, t,
+                                            skip_timing_dependent=free)
                 if problems:
                     vec_diffs.append((m, m, [Diff("expect", i, p) for i, p in problems]))
         for a, b in itertools.combinations(vmodels, 2):
             ra, rb = vruns[a], vruns[b]
             if not (ra.ok and rb.ok):
                 continue
-            pr: PairResult = compare(v.ops, v.sidecar, ra.records, rb.records,
-                                     tol.ns(a, b), v.contended)
+            # Leftover-burst vectors: exact within the reference-timing group, compared like
+            # contended vectors as soon as a contention-modelling model is involved (spec 5.2).
+            free = v.timing_free(a, CONTENTION_AWARE) or v.timing_free(b, CONTENTION_AWARE)
+            pr: PairResult = compare(v.ops, v.sidecar, ra.records, rb.records, tol.ns(a, b), free)
             if v.contended:
                 if {a, b} <= CONTENTION_AWARE:
                     contended_deltas.setdefault(f"{a}:{b}", []).extend(pr.time_deltas)
+            elif free:
+                if {a, b} <= CONTENTION_AWARE:
+                    leftover_deltas.setdefault(f"{a}:{b}", []).extend(pr.time_deltas)
             else:
                 pair_deltas[f"{a}:{b}"].extend(pr.time_deltas)
             if a == ref and pr.diffs:
@@ -123,6 +131,7 @@ def run_crosscheck(models: list[str], vectors: list[Vector], out: Path, jobs: in
         "models": models,
         "vectors": len(vectors),
         "vectors_contended": sum(1 for v in vectors if v.contended),
+        "vectors_leftover_restart": sum(1 for v in vectors if v.leftover),
         "vectors_clean": clean_vectors,
         "runs": len(runs),
         "runs_excluded_by_vector": excluded_runs,
@@ -133,6 +142,8 @@ def run_crosscheck(models: list[str], vectors: list[Vector], out: Path, jobs: in
                                   for k, d in pair_deltas.items()},
         "timing_contended_report": {k: _stats(d, tol.ns(*k.split(":")))
                                     for k, d in contended_deltas.items()},
+        "timing_leftover_report": {k: _stats(d, tol.ns(*k.split(":")))
+                                   for k, d in leftover_deltas.items()},
         "divergences": divergences,
     }
     out.mkdir(parents=True, exist_ok=True)

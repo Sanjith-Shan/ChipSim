@@ -38,7 +38,7 @@ def _bins() -> dict[str, list[str]]:
         "desc_irq": ["none", "flag", "all", "flag_and_all", "desc_and_done_same_instant"],
         "start_ignored": ["disabled", "busy", "abort_and_start"],
         "misc": ["desc_ptr_ignored", "soft_reset_busy", "soft_reset_idle", "overlap_forward",
-                 "overlap_backward", "lat_nondefault", "addr_above_40"],
+                 "overlap_backward", "lat_nondefault", "addr_above_40", "leftover_restart"],
     }
 
 
@@ -182,6 +182,8 @@ class _Observer:
         cov, m = self.cov, self.model
         if kind == "start":
             cov.hit("concurrency", str(bin(m.busy_mask()).count("1")))
+            if m.leftover_until > t:
+                cov.hit("misc", "leftover_restart")
         elif kind == "fetch":
             cov.hit("burst", str(info["burst"]))
         elif kind == "desc":

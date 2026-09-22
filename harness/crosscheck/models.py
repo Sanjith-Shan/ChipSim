@@ -38,8 +38,12 @@ CONTENTION_AWARE = {"sc-at", "rtl"}
 
 # Default event-time tolerance between two models on single-channel vectors, in ns.
 # spec-py, qemu, sc-lt and sc-at implement the same reference timing (spec 5.1): exact.
-# The RTL pays its bus interface's register-access latency (spec 5.1 last paragraph).
-RTL_TOL_NS = 5 * CLK_NS
+# The RTL runner (CONTRACT.md) does ops issued while idle for free and reads in zero time while
+# busy, but a register write issued while a channel is busy costs one bus cycle, paid back at
+# the next ADV/WAIT. Vectors issue at most one such write per time step (generator rule,
+# vectors/tests/test_gen.py), so every RTL record is at most one cycle off. Measured on the
+# directed set (results/crosscheck/v2): max |dt| = 10 ns for spec-py/sc-lt/sc-at vs rtl.
+RTL_TOL_NS = 1 * CLK_NS
 
 
 def runner_command(name: str, overrides: dict[str, str] | None = None) -> list[str]:

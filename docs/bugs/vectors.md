@@ -77,3 +77,26 @@ and `--param` precedence). The model and vectors follow the clarified text.
    set-wins clarification (4.4) such a W1C does nothing, so 19 vectors failed `--check`. Fix:
    every ack moved 10 ns after the WAIT, expected times re-derived. The generator now steps off
    any same-instant set before a W1C. Layer: spec model after the spec change.
+8. **Directed vectors restarted inside a leftover-burst window (spec 5.2) without saying so.**
+   Symptom (cross-check on the build host): `s2_2_start_gating` finished at 6830 ns on rtl vs
+   6730 ns on spec-py/sc-lt/sc-at, PERF_CYCLES 672 vs 662, all data identical. Root cause: its
+   ABORT+START restarts while the aborted chunk's write burst still holds the bus; contention
+   models start later by design. The new classifier (`vectors/timing_class.py`) found two more
+   unintended cases: `s4_3_abort_phases` c) and `s4_3_abort_boundary_and_idle` b), c), whose
+   exact-instant aborts would land in a different phase on sc-at/rtl. Fix: start_gating moved
+   to the `leftover` timing class (data still exact everywhere); the two abort vectors now
+   restart when the cut-off burst ends. Layer: cross-check.
+9. **Generator: two register writes in one time step while a channel was busy** (a BURST
+   change followed by a DESC ack; also `s2_2_desc_ptr_while_busy`). On the RTL each costs a
+   cycle, so the second landed two cycles late, more than the one-cycle tolerance assumes.
+   Fix: at most one busy-time write per time step (generator steps 10 ns otherwise), with a
+   test over directed and random vectors. Layer: review while tightening the rtl tolerance.
+
+## Observations for other areas (not bugs in this area)
+
+- **sc-at vs rtl disagree on leftover-burst delays.** On the 15 `leftover` vectors of
+  `python -m vectors.gen --seed 1 --count 120` (results/crosscheck/v3-random), sc-at starts the
+  restarted chain later than rtl: max 160 ns, mean 45 ns (report-only by design, so not a
+  divergence). An older vector set without the classifier showed the same thing as 22 sc-at-only
+  divergences (e.g. 2 cycles vs at most 1). Worth a look by the SystemC/RTL owners: per 5.2
+  both should hold the bus exactly until the cut-off burst's last beat.

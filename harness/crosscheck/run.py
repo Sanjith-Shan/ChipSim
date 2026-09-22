@@ -25,6 +25,16 @@ class Vector:
     def contended(self) -> bool:
         return (self.sidecar or {}).get("profile") == "contended"
 
+    @property
+    def leftover(self) -> bool:
+        """Restarts inside a leftover-burst window (spec 5.2): contention-modelling models
+        start that chain later, by design."""
+        return bool((self.sidecar or {}).get("leftover_restarts"))
+
+    def timing_free(self, model: str, contention_aware: set[str]) -> bool:
+        """True when this model's times on this vector are not comparable to reference timing."""
+        return self.contended or (self.leftover and model in contention_aware)
+
 
 @dataclass
 class RunResult:

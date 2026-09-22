@@ -76,3 +76,57 @@ def test_knobs_steer_the_generator() -> None:
 def test_until_covered_closes(tmp_path: Path) -> None:
     assert gen.main(["--seed", "1", "--until-covered", "--max-count", "600",
                      "--out", str(tmp_path)]) == 0
+
+
+def test_single_profile_never_restarts_inside_a_leftover_window() -> None:
+    from vectors.timing_class import classify
+    knobs = gen.Knobs()
+    knobs.abort_prob = knobs.soft_reset_prob = 0.5
+    for i in range(30):
+        _, ops, side = gen.generate_one(21, i, "single", knobs)
+        assert classify(ops).leftover_restarts == [] and side["timing_class"] == "exact"
+
+
+def test_leftover_profile_restarts_inside_the_window() -> None:
+    hits = 0
+    for i in range(10):
+        _, ops, side = gen.generate_one(4, i, "leftover", gen.Knobs())
+        assert spec_check(ops, side) == []
+        if side.get("leftover_restarts"):
+            hits += 1
+            assert side["timing_class"] == "leftover"
+            perf = [i for i, op in enumerate(ops) if op.kind == "R" and op.args[0] == 0x20
+                    and i > side["leftover_restarts"][0]]
+            assert set(perf) <= set(side["timing_dependent"])
+    assert hits >= 8
+
+
+def _max_busy_writes_per_step(ops: list) -> int:
+    from vectors.execute import resolve_params
+    params = resolve_params(ops)
+    m = SpecModel(lat_rd=params["lat_rd"], lat_wr=params["lat_wr"])
+    ex = Executor(m)
+    run = worst = 0
+    for op in ops:
+        m.read_reg(0)
+        if op.kind in ("ADV", "WAIT"):
+            run = 0
+        elif op.kind == "W" and m.busy_mask():
+            run += 1
+            worst = max(worst, run)
+        ex.step(op)
+    return worst
+
+
+def test_at_most_one_register_write_per_time_step_while_busy(directed_vecs: Path) -> None:
+    """The rtl tolerance (one bus cycle) relies on it: the RTL pays a cycle per write issued
+    while a channel is busy. Contended and leftover vectors do not compare rtl times."""
+    import json
+    from vectors.vecfile import load
+    for f in sorted(directed_vecs.glob("*.vec")):
+        side = json.loads(f.with_name(f.stem + ".expect.json").read_text())
+        if side["profile"] == "single" and not side.get("leftover_restarts"):
+            assert _max_busy_writes_per_step(load(f)) <= 1, f.stem
+    for i in range(40):
+        _, ops, _ = gen.generate_one(8, i, "single", gen.Knobs())
+        assert _max_busy_writes_per_step(ops) <= 1, i

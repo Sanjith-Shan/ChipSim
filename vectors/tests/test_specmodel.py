@@ -151,3 +151,28 @@ def test_wait_lines_are_masked() -> None:
            W(0x140, 0x403), WAIT(0x3, 1000), WAIT(0x2, 1000), WAIT(0x1, 1000), END()]
     waits = [r for r in execute(ops) if r["k"] == "WAIT"]
     assert [w["lines"] for w in waits] == ["0x2", "0x2", "0x1"]
+
+
+def test_leftover_window_after_abort_in_a_burst_only() -> None:
+    m = _one_desc_model(1024)
+    m.advance(300)                  # chunk 1 write burst 260..440
+    m.write_reg(0x100, 0x405)
+    assert m.leftover_window_open() and m.leftover_until == 440
+    m.advance(140)
+    assert not m.leftover_window_open()
+    m2 = _one_desc_model(1024)
+    m2.advance(70)                  # decode: no burst on the bus
+    m2.write_reg(0x100, 0x405)
+    assert not m2.leftover_window_open()
+
+
+def test_start_gating_is_the_only_directed_leftover_vector(directed_vecs: Path) -> None:
+    from vectors.timing_class import classify
+    found = {}
+    for f in sorted(directed_vecs.glob("*.vec")):
+        tc = classify(load(f))
+        if tc.leftover_restarts:
+            found[f.stem] = tc
+    assert list(found) == ["s2_2_start_gating"]
+    ops = load(directed_vecs / "s2_2_start_gating.vec")
+    assert [ops[i].args[0] for i in found["s2_2_start_gating"].timing_dependent] == [0x020]

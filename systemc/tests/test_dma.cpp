@@ -561,8 +561,11 @@ TEST_CASE(abort_and_restart) {
     r.set(CSDMA_IRQ_MASK, CSDMA_IRQ_ERR(0) | CSDMA_IRQ_DONE(0));
     r.start(0, DESC, 4);
     r.run_to(cyc(70));
-    // ABORT is applied before START in the same write: the channel restarts at once
-    // and the new run has full reference timing (80 cycles).
+    // ABORT is applied before START in the same write: the channel restarts at once.
+    // LT: the new run has reference timing (80 cycles), done at 150.
+    // AT: chunk 2's write burst [62, 80) cannot be recalled (5.2 "Leftover bursts"), so
+    // the first fetch of the new run waits for it: done at 80 + 80 = 160.
+    const std::uint64_t done = style == "at" ? 160 : 150;
     r.set(CSDMA_CH_REG(0, CSDMA_CH_CTRL), CSDMA_CH_CTRL_ENABLE | CSDMA_CH_CTRL_ABORT |
                                               CSDMA_CH_CTRL_START |
                                               (4u << CSDMA_CH_CTRL_BURST_SHIFT));
@@ -570,15 +573,40 @@ TEST_CASE(abort_and_restart) {
     CHECK_EQ(r.reg(CSDMA_IRQ_STATUS), CSDMA_IRQ_ERR(0));
     r.run_to(cyc(75));
     r.set(CSDMA_IRQ_STATUS, CSDMA_IRQ_ERR(0));
-    r.run_to(cyc(70 + 80) - 1);
+    r.run_to(cyc(done) - 1);
     CHECK_EQ(r.status(0), CSDMA_CH_STATUS_BUSY);
-    r.run_to(cyc(150));
+    r.run_to(cyc(done));
     CHECK_EQ(r.status(0), CSDMA_CH_STATUS_DONE);
     CHECK_EQ(r.ch_reg(0, CSDMA_CH_BYTES_DONE), 256u);
-    CHECK_EQ(r.perf_cycles(), 150u);  // 70 + 80
+    CHECK_EQ(r.perf_cycles(), done);  // 70 before the abort, the rest after the restart
     CHECK(r.edges == (std::vector<Edge>{{0, true, cyc(70)}, {0, false, cyc(75)},
-                                        {0, true, cyc(150)}}));
+                                        {0, true, cyc(done)}}));
     CHECK(r.mem(DST, 256) == pattern(256, 8));
+}
+
+TEST_CASE(abort_leftover_burst) {
+    // Channel 0 is aborted at 70 cycles, 8 cycles into chunk 2's write burst [62, 80);
+    // channel 1 starts an 8-byte copy at the same instant (8 + 6 = 14 cycles alone).
+    Rig r("p", style);
+    r.tb.mem_write(SRC, pattern(256, 8));
+    r.fill(DST, 256, 0xEE);
+    r.desc(DESC, SRC, DST, 256, CSDMA_DESC_F_LAST);
+    r.tb.mem_write(SRC + 0x1000, pattern(8, 9));
+    r.desc(DESC + 0x100, SRC + 0x1000, DST + 0x1000, 8, CSDMA_DESC_F_LAST);
+    r.set(CSDMA_IRQ_MASK, CSDMA_IRQ_DONE(1));
+    r.start(0, DESC, 4);
+    r.run_to(cyc(70));
+    r.set(CSDMA_CH_REG(0, CSDMA_CH_CTRL), CSDMA_CH_CTRL_ABORT);
+    r.start(1, DESC + 0x100, 0);
+    // LT has no bus contention: done at 84. AT: the leftover burst holds the bus until 80
+    // (5.2), so channel 1's fetch starts there: done at 94.
+    const std::uint64_t done = style == "at" ? 94 : 84;
+    r.run_to(cyc(200));
+    CHECK(r.edges == (std::vector<Edge>{{1, true, cyc(done)}}));
+    // The leftover burst's data never reached memory, nor was it counted.
+    CHECK_EQ(r.ch_reg(0, CSDMA_CH_BYTES_DONE), 128u);
+    CHECK(r.mem(DST + 128, 128) == std::vector<unsigned char>(128, 0xEE));
+    CHECK(r.mem(DST + 0x1000, 8) == pattern(8, 9));
 }
 
 TEST_CASE(soft_reset_mid_transfer) {

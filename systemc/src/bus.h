@@ -20,10 +20,11 @@ namespace chipsim {
 
 // Ignorable extended phase (IEEE 1666-2011, 14.x "ignorable phases"): an initiator sends it
 // on the forward path to withdraw a request it no longer wants. The Bus answers with
-// TLM_COMPLETED: the transaction is over, its data never reaches the target, and if it
-// held the bus the bus is free from that instant. The DMA engine uses it for ABORT and
-// SOFT_RESET, which discard the in-flight chunk "at the instant of the register write"
-// (REGISTERS.md 4.3, 6). A component that does not know the phase may ignore it.
+// TLM_COMPLETED: the transaction is over for the initiator and its data never reaches the
+// target. A request still waiting for the bus leaves the queue. A burst already on the bus
+// cannot be recalled (REGISTERS.md 5.2 "Leftover bursts"): it keeps holding the bus until
+// its last beat, and the next grant waits for it. The DMA engine sends this for ABORT and
+// SOFT_RESET (4.3, 6). A component that does not know the phase may ignore it.
 DECLARE_EXTENDED_PHASE(CANCEL_REQ);
 
 const sc_core::sc_time kClk(CSDMA_CLK_PERIOD_NS, sc_core::SC_NS);
@@ -73,7 +74,7 @@ private:
         unsigned port;
     };
     // Life of an AT transaction inside the bus.
-    enum class Stage { in_peq, cancelled_in_peq, queued, active, responding };
+    enum class Stage { in_peq, cancelled_in_peq, queued, active, leftover, responding };
     struct Txn {
         unsigned port;
         Stage stage;

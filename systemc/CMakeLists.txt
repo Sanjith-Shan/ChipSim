@@ -43,6 +43,7 @@ set(CASES_BOTH
     err_desc_buserr err_src_buserr err_src_above_40_bits err_dst_buserr err_desc_align
     err_zero_len err_addr_align err_chain_len
     atomic_src_error abort_mid_read abort_mid_write abort_at_chunk_end abort_and_restart
+    abort_leftover_burst
     soft_reset_mid_transfer w1c irq_mask ctrl_semantics chunking_4k burst_sizes
     perf_counters overlap_forward lat_params_and_dmi_invalidation)
 set(CASES_LT lt_large_quantum lt_no_dmi)

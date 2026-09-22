@@ -166,11 +166,16 @@ void Bus::burst_end() {
     tlm_generic_payload& trans = *active_;
     active_ = nullptr;
     Txn& txn = txns_.at(&trans);
+    if (txn.stage == Stage::leftover) {  // withdrawn while on the bus: no data, no response
+        forget(trans);
+        try_grant();
+        return;
+    }
     txn.stage = Stage::responding;
     const unsigned port = txn.port;
 
-    // The data moves at the last beat, so a burst withdrawn before then never reaches
-    // the target.
+    // The data moves at the last beat, so a burst withdrawn before then (leftover, above)
+    // never reaches the target.
     if (const Range* r = decode(trans.get_address(), trans.get_data_length())) {
         tlm_phase begin_req = tlm::BEGIN_REQ;
         sc_time zero = SC_ZERO_TIME;
@@ -213,9 +218,11 @@ void Bus::cancel(tlm_generic_payload& trans) {
         break;
     }
     case Stage::active:
-        burst_end_ev_.cancel();
-        active_ = nullptr;
-        break;
+        // Keeps the bus to its last beat; burst_end() then drops it without a response.
+        it->second.stage = Stage::leftover;
+        return;
+    case Stage::leftover:
+        return;
     case Stage::responding:  // already answered; CANCEL_REQ stands in for END_RESP
         break;
     }

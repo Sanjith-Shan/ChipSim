@@ -13,7 +13,9 @@ R 0x118
 R 0x20
 # 128 bytes copied and counted; the in-flight chunk's bytes are undefined (4.3), not read
 MR 0x40020000 0x80
-ADV 10
+# Let chunk 2's leftover write burst (until 800 ns) leave the bus (5.2), so the next run
+# is single-channel reference timing in every model.
+ADV 200
 W 0x10 0x10000
 # Destination 64 bytes below the end of RAM, 128 bytes: chunk 2 fails at 48 cycles.
 MW 0x40001040 0000014000000000c0ffff470000000080000000010000000000000000000000

@@ -36,10 +36,13 @@ caught, root cause, fix.
 
 ## Spec ambiguities (interpretations chosen)
 
-- **A1. Bus occupancy of an aborted burst (5.2 vs 4.3).** The spec does not say whether a burst
-  in flight at ABORT keeps the bus until its last beat. The AT model withdraws it at the abort
-  instant (`CANCEL_REQ`), so the bus is free at once and `ABORT|START` in one write restarts with
-  reference timing, as 5.1 and 5.2 require for one busy channel.
+- **A1. Bus occupancy of an aborted burst (5.2 vs 4.3). Resolved by the spec** (5.2 "Leftover
+  bursts"). First interpretation: AT withdrew the burst at the abort instant, so `ABORT|START`
+  restarted with reference timing. The cross-check showed the RTL keeps the bus until the
+  burst's last beat (`vectors/directed/s2_2_start_gating.yaml`: RTL done at 6830 ns, AT then
+  6730 ns), and the spec now says so. AT changed: a withdrawn burst that is already on the bus
+  stays there until its last beat (no data, no response); the next request queues behind it.
+  Now RTL and sc-at agree on that vector (6830 ns).
 - **A2. Arbitration among requests at the same instant (5.2).** "Round-robin" does not say which
   requests count at instant t. The AT arbiter decides once all activity at t has settled, so a
   channel whose decode or previous burst ends at t competes with channels already waiting; the

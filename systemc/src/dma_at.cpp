@@ -129,8 +129,9 @@ DmaEngine::BusResult DmaAt::burst(unsigned ch, tlm::tlm_command cmd, std::uint64
 
     const bool cancelled = !responded_;
     if (cancelled) {
-        // ABORT or SOFT_RESET while the burst is in flight: withdraw it, so it frees the
-        // bus now and its data never reaches the target (4.3, 6).
+        // ABORT or SOFT_RESET while the burst is in flight: withdraw it. Its data never
+        // reaches the target; if it already holds the bus it keeps it until its last beat
+        // (5.2 "Leftover bursts"), so the next request on the port queues behind it.
         phase = CANCEL_REQ;
         delay = SC_ZERO_TIME;
         master->nb_transport_fw(trans, phase, delay);

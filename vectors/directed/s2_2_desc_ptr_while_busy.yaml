@@ -7,7 +7,10 @@ ops:
   - descriptors: {base: DB, chain: [{src: SRC, dst: DSTB, len: 64}]}
   - write: {IRQ_MASK: {DONE: [1]}, CH1.CH_DESC_LO: DA, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
   - advance: 500
-  - write: {CH1.CH_DESC_LO: DB, CH1.CH_DESC_HI: 0x12}
+  - write: {CH1.CH_DESC_LO: DB}
+  - comment: one register write per time step while busy (see vectors/README.md, rtl tolerance)
+  - advance: 10
+  - write: {CH1.CH_DESC_HI: 0x12}
   - check: {CH1.CH_DESC_LO: DA, CH1.CH_DESC_HI: 0, CH1.CH_CUR_DESC_LO: DA}
   - wait_irq: {ch: 1, timeout: 100000, expect_t: 2960}
   - comment: "a restart uses the unchanged head pointer (ack 10 ns later: set wins at the instant, 4.4)"

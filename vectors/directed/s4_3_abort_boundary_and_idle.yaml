@@ -18,10 +18,11 @@ ops:
   - write: {CH1.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
   - check: {CH1.CH_STATUS: 0x00000704, CH1.CH_BYTES_DONE: 256, CH1.CH_DESC_COUNT: 0}
   - read_mem: {addr: DST, len: 384, expect_equal_to: [{seed: 81, len: 256}, {zero: 128}]}
-  - advance: 10
+  - comment: "chunk 3's read burst (800..980) still holds the bus (5.2 leftover bursts): restart at 980"
+  - advance: 180
   - write: {IRQ_STATUS: 0x000F0F0F}
   - comment: >-
-      b) descriptor 0 completes at 810 + 280 = 1090 and descriptor 1's fetch begins at that instant;
+      b) descriptor 0 completes at 980 + 280 = 1260 and descriptor 1's fetch begins at that instant;
       the abort counts descriptor 0 and leaves CUR_DESC on descriptor 1
   - write: {CH1.CH_DESC_LO: DESC + 0x20, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
   - advance: 280
@@ -29,9 +30,10 @@ ops:
   - check: {CH1.CH_STATUS: 0x00000704, CH1.CH_DESC_COUNT: 1, CH1.CH_BYTES_DONE: 64,
             CH1.CH_CUR_DESC_LO: DESC + 0x40}
   - read_mem: {addr: DST2, len: 128, expect_equal_to: [{seed: 81, len: 64}, {zero: 64}]}
-  - advance: 10
+  - comment: "descriptor 1's fetch burst (1260..1320) still holds the bus: restart at 1320"
+  - advance: 60
   - write: {IRQ_STATUS: 0x000F0F0F}
-  - comment: c) the chain completes at 1100 + 280 = 1380; an abort at that instant finds BUSY=0 and is ignored
+  - comment: c) the chain completes at 1320 + 280 = 1600; an abort at that instant finds BUSY=0 and is ignored
   - write: {CH1.CH_DESC_LO: DESC + 0x60, CH1.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
   - advance: 280
   - write: {CH1.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
@@ -41,5 +43,5 @@ ops:
   - write: {CH2.CH_CTRL: {ENABLE: 1, ABORT: 1}, CH1.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
   - check: {CH2.CH_STATUS: 0, CH2.CH_CTRL: 0x1, CH1.CH_STATUS: 0x2, IRQ_STATUS: 0x00000002,
             PERF_CYCLES_LO: 136}
-  - wait_irq: {ch: 2, timeout: 100, expect_t: 1480, expect_timeout: true}
-expect_irq: {1: [[800, 1], [810, 0], [1090, 1], [1100, 0], [1380, 1]], 2: []}
+  - wait_irq: {ch: 2, timeout: 100, expect_t: 1700, expect_timeout: true}
+expect_irq: {1: [[800, 1], [980, 0], [1260, 1], [1320, 0], [1600, 1]], 2: []}

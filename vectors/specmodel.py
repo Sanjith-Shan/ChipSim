@@ -8,6 +8,11 @@ Same-instant rule (spec 4.4): before any register access at time t, every engine
 scheduled at or before t has already happened. So a chunk that completes at t is visible to
 (and survives) an ABORT or a read at t, and a W1C at t cannot clear a bit set at t (set wins).
 
+Leftover bursts (spec 5.2): after an abort or reset, a burst already on the bus still holds it
+to its last beat. This model is reference timing, so a later START is NOT delayed here; it only
+records when the bus would be free again in `leftover_until`, so vector tools can tell whether
+a START lands inside that window (where contention-modelling models start later).
+
 Undefined bytes (spec 4.3, 6): when an abort or reset discards a chunk whose write burst had
 begun, its destination range becomes undefined. The model leaves the old bytes in place and
 records the range in `undefined`, so vector tools can refuse to read it back (MR).
@@ -214,6 +219,7 @@ class SpecModel:
         if self.lat_rd < 1 or self.lat_wr < 1:
             raise ValueError("lat_rd and lat_wr must be >= 1 (spec 5)")
         self.undefined: list[tuple[int, int]] = []
+        self.leftover_until = 0  # bus busy with a cut-off burst until this instant (spec 5.2)
         self._reset_block()
         self._lines = 0
 
@@ -265,8 +271,16 @@ class SpecModel:
         return [(a, b) for a, b in self.undefined if a < addr + n and addr < b]
 
     def _discard_in_flight(self, c: Channel) -> None:
+        """Abort or reset cuts channel c off: its in-flight chunk's destination becomes undefined
+        if the write burst had begun (4.3), and a burst on the bus holds it to its end (5.2)."""
         if c.phase is Phase.WRITE and c.chunk_n:
             self.undefined.append((c.d, c.d + c.chunk_n))
+        if c.phase in (Phase.FETCH, Phase.READ, Phase.WRITE) and c.event_t is not None:
+            self.leftover_until = max(self.leftover_until, c.event_t)
+
+    def leftover_window_open(self) -> bool:
+        """True while a cut-off burst would still hold the bus (spec 5.2 "Leftover bursts")."""
+        return self.now < self.leftover_until
 
     def busy_mask(self) -> int:
         return sum(1 << c.index for c in self.ch if c.busy)

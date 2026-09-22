@@ -40,6 +40,7 @@ import yaml
 
 from vectors import regs
 from vectors.expectations import spec_check
+from vectors.timing_class import classify
 from vectors.specmodel import RAM_BASE, RAM_SIZE, Descriptor, F_IRQ, F_LAST
 from vectors.vecfile import (ADV, END, MF, MR, MW, PARAM_NAMES, Op, P, R, W, WAIT, fnv1a64,
                              format_ops, xorshift_bytes)
@@ -184,7 +185,14 @@ class Compiler:
             # {ch: [[t_ns, level], ...]}: the complete edge sequence of that channel's line
             meta["irq"] = {str(self.num(ch)): [[self.num(t), self.num(lv)] for t, lv in edges]
                            for ch, edges in doc["expect_irq"].items()}
-        return Compiled(self.name, self.ops, self.expect, meta, self.timing_dependent)
+        tc = classify(self.ops)
+        meta["timing_class"] = tc.name
+        if tc.leftover_restarts:
+            # spec 5.2 leftover bursts: times and delay-dependent reads are exact only within
+            # the reference-timing models; data checks stay exact everywhere
+            meta["leftover_restarts"] = tc.leftover_restarts
+        td = sorted(set(self.timing_dependent) | set(tc.timing_dependent))
+        return Compiled(self.name, self.ops, self.expect, meta, td)
 
     def op(self, entry: Mapping[str, Any]) -> None:
         if not isinstance(entry, Mapping):

@@ -24,7 +24,8 @@ ops:
   - advance: 30
   - write: {CH0.CH_CTRL: {ENABLE: 1, ABORT: 1, BURST: 4}}
   - check: {CH0.CH_STATUS: 0x00000704, CH0.CH_BYTES_DONE: 0, CH0.CH_CUR_DESC_LO: DESC, PERF_CYCLES_LO: 73}
-  - advance: 10
+  - comment: "the cut-off fetch burst holds the bus until 3760 (5.2 leftover bursts): restart no earlier"
+  - advance: 30
   - write: {IRQ_STATUS: {ERR: [0]}}
   - comment: c) abort 70 ns after START, during decode
   - write: {CH0.CH_CTRL: {ENABLE: 1, START: 1, BURST: 4}}
@@ -41,4 +42,4 @@ ops:
   - advance: 1000
   - read_mem: {addr: DST, len: 128, expect_equal_to: {seed: 71, len: 128}}
   - read_mem: {addr: DST + 256, len: 768, expect_equal_to: {zero: 768}}
-expect_irq: {0: [[700, 1], [3700, 0], [3730, 1], [3740, 0], [3810, 1], [3820, 0], [3990, 1]]}
+expect_irq: {0: [[700, 1], [3700, 0], [3730, 1], [3760, 0], [3830, 1], [3840, 0], [4010, 1]]}

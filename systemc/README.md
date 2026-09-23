@@ -17,7 +17,7 @@ scripts/build_systemc.sh --test        # on the Ubuntu 24.04 build host (from a 
 The script clones SystemC at the pinned tag into `$CHIPSIM_WORK/src/systemc`, builds it once as a
 static C++17 library (`build/systemc-lib`, installed to `out/systemc/sdk`), then builds this
 directory with CMake/Ninja in `build/systemc` and copies the runner to
-`$CHIPSIM_WORK/out/systemc/chipsim_sc_vec`. `--test` runs CTest: 64 tests (each unit-test case
+`$CHIPSIM_WORK/out/systemc/chipsim_sc_vec`. `--test` runs CTest: 66 tests (each unit-test case
 in each style it applies to, one process per case, plus the vector checks below).
 
 ## Layout
@@ -137,7 +137,10 @@ an aborted write writes nothing. A request still waiting for the bus leaves the 
 burst already on the bus cannot be recalled (5.2 "Leftover bursts"): it holds the bus until its
 last beat and the next bus user waits for it. So an `ABORT|START` that lands inside a write
 burst restarts late by the rest of that burst (`abort_and_restart`, `abort_leftover_burst`),
-as the RTL does; LT keeps reference timing.
+as the RTL does; LT keeps reference timing. A burst granted at the very instant of the ABORT
+has not used a cycle of the bus and is dropped outright: the hardware's own events at T (the
+previous burst ending) come first, the ABORT second, and the next burst would only start
+after that (`abort_restart_at_chunk_boundary`).
 
 `DmaAt::observe_bursts` reports every burst (channel, grant time, end time) for tests and traces.
 

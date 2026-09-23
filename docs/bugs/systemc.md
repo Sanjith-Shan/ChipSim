@@ -34,6 +34,24 @@ caught, root cause, fix.
   32), caught by a length check before the first run; the lines are now generated from
   `struct.pack`.
 
+## S4. AT: a burst granted at the abort instant was kept as a leftover burst
+
+- **Symptom:** random "leftover" vectors (`python3 -m vectors.gen --seed 1 --count 120 --profile
+  leftover`): sc-at started work after an ABORT up to 170 ns later than the RTL. Worst case
+  `rand_leftover_s1_00073`: channel 2 aborted at 2080 ns, exactly when one of its bursts ended;
+  channel 3's ZERO_LEN failure came at 2340 ns in sc-at, 2170 ns in the RTL.
+- **Caught by:** cross-check RTL vs sc-at (`timing_leftover_report`), then a debug trace of
+  `Bus::cancel`: the withdrawn burst had been granted at 2080 ns, the abort instant.
+- **Root cause:** at instant T the previous burst ends, the channel asks for its next burst
+  and the bus grants it, all before the register write at T is applied (4.4). The later
+  `CANCEL_REQ` found the new burst "on the bus" and let it run its full 18 cycles. In the RTL
+  the abort is applied on the same edge, before the next burst is issued, and a burst that has
+  not used a single cycle is not "already in flight" (5.2).
+- **Fix:** `Bus::cancel` drops an active burst whose grant time is the current instant. Test
+  `abort_restart_at_chunk_boundary`. Checked directly against the RTL runner with ABORT|START
+  in one write at 30 ns (mid-fetch), 60, 440 (chunk boundary) and 700 ns (mid-write): identical
+  completion times and PERF_CYCLES.
+
 ## Spec ambiguities (interpretations chosen)
 
 - **A1. Bus occupancy of an aborted burst (5.2 vs 4.3). Resolved by the spec** (5.2 "Leftover
@@ -58,6 +76,19 @@ caught, root cause, fix.
   instant of the write; a read in the same instant sees `ERROR`. Likewise an IRQ_MASK write
   raises the line at that instant. Treated as internal events at T, visible to the next access
   at T.
+- **A6. Remaining RTL vs sc-at leftover differences: an RTL runner time-model artefact, not
+  an sc-at bug.** After S4 the random leftover set still shows sc-at later than the RTL by up to
+  160 ns (97 of 120 vectors, never the other way round). In every one, register ops sit
+  between the ABORT / SOFT_RESET and the restart while no channel is BUSY. `rtl/README.md`
+  ("Register access in vectors") runs those ops as real bus cycles that are free in vector
+  time, so the orphaned burst drains during cycles the vector never sees. No vector where
+  ABORT and START are in one write diverges. Minimal reproduction (256 bytes, BURST 4,
+  SOFT_RESET at 700 ns then IRQ_MASK, DESC_LO and CTRL writes in the same instant): RTL done
+  at 1570 ns with PERF_CYCLES 0x57, sc-at 1600 ns with 0x5a. The difference is exactly the 3
+  hidden write cycles. By CONTRACT.md "Time model" (register ops take zero vector time; a
+  runner that needs cycles must deduct them and report its times truthfully), sc-at is
+  right. The RTL runner should count those cycles while the bus is busy (or the harness should
+  allow for them). Not changed in `rtl/`.
 - Resolved by the coordinator during the work (now in REGISTERS.md / CONTRACT.md): same-instant
   ordering and set-wins W1C, BURST sampling point, LAT >= 1, WAIT `lines` masked, `--param`
   overriding `P`.

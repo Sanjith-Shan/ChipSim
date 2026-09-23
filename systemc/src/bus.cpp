@@ -153,6 +153,7 @@ void Bus::try_grant() {
         active_ = waiting_[port].front();
         waiting_[port].pop_front();
         txns_.at(active_).stage = Stage::active;
+        active_since_ = sc_time_stamp();
         rr_next_ = (port + 1) % ports;
         burst_end_ev_.notify(burst_time(*active_));
         tlm_phase end_req = tlm::END_REQ;
@@ -218,6 +219,14 @@ void Bus::cancel(tlm_generic_payload& trans) {
         break;
     }
     case Stage::active:
+        if (active_since_ == sc_time_stamp()) {
+            // Granted at this instant: no beat of it is on the bus yet, so nothing is left
+            // over (an ABORT at instant T comes after the hardware's own events at T, 4.4,
+            // but before the next burst's first cycle).
+            burst_end_ev_.cancel();
+            active_ = nullptr;
+            break;
+        }
         // Keeps the bus to its last beat; burst_end() then drops it without a response.
         it->second.stage = Stage::leftover;
         return;

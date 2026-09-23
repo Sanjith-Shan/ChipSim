@@ -584,6 +584,25 @@ TEST_CASE(abort_and_restart) {
     CHECK(r.mem(DST, 256) == pattern(256, 8));
 }
 
+TEST_CASE(abort_restart_at_chunk_boundary) {
+    // ABORT|START at 44 cycles, the instant chunk 1 completes and chunk 2's read burst
+    // would begin. Chunk 1 counts (4.4); chunk 2's read never reaches the bus, so there
+    // is no leftover burst in either style: the restart takes the full 80 cycles.
+    Rig r("p", style);
+    r.tb.mem_write(SRC, pattern(256, 8));
+    r.desc(DESC, SRC, DST, 256, CSDMA_DESC_F_LAST);
+    r.set(CSDMA_IRQ_MASK, CSDMA_IRQ_DONE(0));
+    r.start(0, DESC, 4);
+    r.run_to(cyc(44));
+    r.set(CSDMA_CH_REG(0, CSDMA_CH_CTRL), CSDMA_CH_CTRL_ENABLE | CSDMA_CH_CTRL_ABORT |
+                                              CSDMA_CH_CTRL_START |
+                                              (4u << CSDMA_CH_CTRL_BURST_SHIFT));
+    CHECK_EQ(r.perf_bytes(), 128u);
+    r.run_to(cyc(200));
+    CHECK(r.edges == (std::vector<Edge>{{0, true, cyc(44 + 80)}}));
+    CHECK_EQ(r.perf_cycles(), 44u + 80u);
+}
+
 TEST_CASE(abort_leftover_burst) {
     // Channel 0 is aborted at 70 cycles, 8 cycles into chunk 2's write burst [62, 80);
     // channel 1 starts an 8-byte copy at the same instant (8 + 6 = 14 cycles alone).

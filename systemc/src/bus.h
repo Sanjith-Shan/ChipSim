@@ -21,8 +21,9 @@ namespace chipsim {
 // Ignorable extended phase (IEEE 1666-2011, 14.x "ignorable phases"): an initiator sends it
 // on the forward path to withdraw a request it no longer wants. The Bus answers with
 // TLM_COMPLETED: the transaction is over for the initiator and its data never reaches the
-// target. A request still waiting for the bus leaves the queue. A burst already on the bus
-// cannot be recalled (REGISTERS.md 5.2 "Leftover bursts"): it keeps holding the bus until
+// target. A request still waiting for the bus leaves the queue, and so does a burst granted
+// at this very instant (it has not used a single cycle of the bus). A burst already on the
+// bus cannot be recalled (REGISTERS.md 5.2 "Leftover bursts"): it keeps holding the bus until
 // its last beat, and the next grant waits for it. The DMA engine sends this for ABORT and
 // SOFT_RESET (4.3, 6). A component that does not know the phase may ignore it.
 DECLARE_EXTENDED_PHASE(CANCEL_REQ);
@@ -110,6 +111,7 @@ private:
     std::vector<std::deque<tlm::tlm_generic_payload*>> waiting_;  // per initiator port
     unsigned rr_next_ = 0;  // initiator port with the highest priority at the next grant
     tlm::tlm_generic_payload* active_ = nullptr;  // burst holding the bus
+    sc_core::sc_time active_since_;               // when it was granted
     sc_core::sc_event burst_end_ev_;
 };
 

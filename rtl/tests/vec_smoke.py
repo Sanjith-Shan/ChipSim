@@ -108,6 +108,19 @@ def check_error_and_time(c, runner, vdir):
     c.eq("end", (recs[-1]["t"], recs[-1]["ops"]), (1500, 13))
 
 
+def check_leftover(c, runner, vdir):
+    recs = run(runner, os.path.join(vdir, "leftover.vec"))
+    # SOFT_RESET accepted at 70 (the ADV stops a cycle early for it); the leftover write burst
+    # holds the bus until edge 80. IRQ_MASK, DESC_LO, CTRL are accepted at 71, 72, 73 (real
+    # cycles: the engine is not idle). The fetch waits for the bus: 80 + 80 = 160 -> 1600 ns.
+    # PERF_CYCLES counts from the START edge: 160 - 73 = 87.
+    irqs = [(r["ch"], r["level"], r["t"]) for r in recs if r["k"] == "irq"]
+    c.eq("leftover irq edges", irqs, [(0, 1, 1600)])
+    r = by_index(recs, "R")
+    c.eq("leftover PERF_CYCLES", r[11]["val"], "0x%08x" % 87)
+    c.eq("leftover STATUS", r[12]["val"], "0x00000002")
+
+
 def main():
     if len(sys.argv) != 3:
         print(__doc__)
@@ -117,6 +130,7 @@ def main():
     check_basic(c, runner, vdir, 2, [])
     check_basic(c, runner, vdir, 5, ["lat_rd=5"])     # --param overrides the vector's P line
     check_error_and_time(c, runner, vdir)
+    check_leftover(c, runner, vdir)
     print(f"vec smoke: {c.n - c.failed}/{c.n} checks passed")
     return 1 if c.failed else 0
 

@@ -13,10 +13,11 @@
 //   sim cycles  every clock edge the RTL sees;
 //   vector time tv: the time the vector has asked for (sum of ADV, WAIT returns);
 //   reported time vt = sim - skew, in cycles; every `t` in the output is vt * 10 ns.
-// While no channel is BUSY nothing observable depends on time (docs/CONTRACT.md), so a
-// register op issued then is free: vt is frozen during it (at the vector's current time) and
+// While the engine is idle -- no channel BUSY and no burst in flight on the AXI master, not
+// even a leftover one draining after an ABORT or soft reset -- nothing observable depends on
+// time (docs/CONTRACT.md), so a register op issued then is free: vt is frozen during it (at the vector's current time) and
 // skew absorbs its cycles. In particular the edge that accepts a START write is vector time
-// "now", so event times are exactly the spec 5.1 times after it. While a channel is BUSY,
+// "now", so event times are exactly the spec 5.1 times after it. Otherwise (busy or draining),
 // register reads are zero-time backdoor reads through the RTL's debug read port (the same
 // read function as the AXI4-Lite slave), and writes cost their real cycle: vt runs ahead of
 // tv and ADV/WAIT pay the debt back by running only until their vector deadline. An ADV that
@@ -201,17 +202,18 @@ int main(int argc, char** argv) {
     uint64_t skew     = 0;       // sim cycles not counted in reported time
     bool     frozen   = false;   // inside a free (engine idle) register op
     uint64_t frozen_c = 0;       // reported time during it, cycles
-    uint64_t last_c   = 0;       // latest reported time, cycles (keeps the output monotonic)
     auto vt_of = [&](uint64_t sim_cycle) -> uint64_t {
-      const uint64_t c = frozen ? frozen_c : sim_cycle - skew;
-      last_c = std::max(last_c, c);
-      return c;
+      return frozen ? frozen_c : sim_cycle - skew;
     };
     auto vt_now = [&]() { return frozen ? frozen_c : sim.cycle() - skew; };
     auto begin_reg_op = [&]() {
-      if (sim.busy_mask() != 0) return;
+      if (!sim.engine_idle()) return;
+      // Freeze at the vector time, or later if real cycles are owed: write cycles spent while
+      // busy or while a leftover burst drained count (CONTRACT) and are only paid back by the
+      // next ADV/WAIT. Never earlier than vector time (an ADV that stopped a cycle early for a
+      // write that then turns out to be free).
+      frozen_c = std::max(vt_now(), (tv + 9) / 10);
       frozen   = true;
-      frozen_c = std::max((tv + 9) / 10, last_c);   // snap back to vector time, never backwards
     };
     auto end_reg_op = [&]() {
       if (!frozen) return;
@@ -243,7 +245,7 @@ int main(int argc, char** argv) {
         const uint32_t off = uint32_t(parse_hex(op.args[0], ln));
         uint32_t v  = 0;
         uint64_t ts = 0;
-        if (sim.busy_mask() != 0) {   // busy: zero-time backdoor read at the current instant
+        if (!sim.engine_idle()) {     // busy or a leftover burst draining: zero-time backdoor read
           v  = sim.peek_reg(off);
           ts = vt_of(sim.cycle());
         } else {                      // idle: a real bus read, free in vector time

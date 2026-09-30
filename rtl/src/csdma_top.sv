@@ -115,6 +115,9 @@ module csdma_top
   // ops are free while the whole engine is idle). Observation only.
   logic [NUM_CH-1:0]                ch_busy /*verilator public_flat_rd*/;
   always_comb for (int n = 0; n < NUM_CH; n++) ch_busy[n] = ch_status[n].busy;
+  // The bus master has a burst in flight, including a leftover burst draining after an ABORT
+  // or soft reset (spec 5.2). Observation only, for the same time model.
+  logic                             axi_busy /*verilator public_flat_rd*/;
 
   csdma_regs u_regs (
     .clk, .rst_n,
@@ -173,6 +176,7 @@ module csdma_top
     .gnt_valid (arb_gnt_valid),
     .gnt_idx   (arb_gnt_idx),
     .accept    (arb_accept),
+    .bus_busy  (axi_busy),
     .m_axi_arvalid, .m_axi_arready, .m_axi_araddr, .m_axi_arlen, .m_axi_arsize,
     .m_axi_arburst, .m_axi_aruser,
     .m_axi_rvalid, .m_axi_rready, .m_axi_rdata, .m_axi_rresp, .m_axi_rlast,

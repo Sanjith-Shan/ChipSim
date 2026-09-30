@@ -168,6 +168,7 @@ uint32_t CsdmaSim::peek_reg(uint32_t off) {
 }
 
 uint8_t CsdmaSim::busy_mask() const { return top_->rootp->csdma_top__DOT__ch_busy; }
+bool    CsdmaSim::bus_busy() const { return top_->rootp->csdma_top__DOT__axi_busy; }
 
 void CsdmaSim::tick(uint64_t n) {
   for (uint64_t i = 0; i < n; ++i) sample_and_clock();

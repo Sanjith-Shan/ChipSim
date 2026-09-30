@@ -57,6 +57,27 @@ Area: `rtl/` (SystemVerilog DMA, Verilator bench, `chipsim_rtl_vec`).
    CONTRACT.md says numbers are `0x` hex (only `ns` values are decimal). Fix: accept `0x` hex
    and plain decimal; `tests/vec/error_and_time.vec` now uses one of each.
 
+9. **Runner hid the drain of a leftover burst.** Symptom: SystemC owner's repro (256 B,
+   BURST 4, SOFT_RESET at 700 ns, then IRQ_MASK, DESC_LO, CTRL(START) at the same instant):
+   RTL done at 1570 ns, `PERF_CYCLES` 0x57; sc-at 1600 ns, 0x5a. Caught by: cross-check
+   (leftover-burst profile, rtl vs sc-at). Root cause: the runner's "idle, so register ops are
+   free" test looked only at channel `BUSY`; after an abort or soft reset the AXI master still
+   drains its leftover burst, and those real cycles were hidden from vector time, so the
+   restart looked early. Fix: idle = no channel `BUSY` and the master's new `bus_busy` output
+   low (top-level `axi_busy`, observation only); while draining, ops are treated like the busy
+   case. Regression: `rtl/tests/vec/leftover.vec` (done at 1600 ns, `PERF_CYCLES` 87 = the 3
+   restart writes during the drain, now counted).
+10. **Reported clock went backwards after a drain.** Symptom: after fix 9, the worst leftover
+   case had the RTL 50 ns *earlier* than sc-at (`rand_leftover_s1_00022`: restart error irq at
+   740 ns vs 790 ns). Caught by: cross-check, then a per-op trace of the runner. Root cause: a
+   free op froze the reported clock at `max(vector time, last reported time)`, snapping back
+   the debt; when a drain ended in the middle of a run of writes, the rest of the writes were
+   "free" and the clock jumped back over cycles the drain had really used. Fix: freeze at
+   `max(current reported time, vector time)`; the debt is paid back only by ADV/WAIT. (A first
+   attempt set the frozen flag before reading the clock and froze at a stale value; the vector
+   smoke test caught it at once.) Result: leftover profile 120/120 clean, max |dt| 40 ns, all of
+   it explained by counted write cycles; directed set 29/29 clean on 4 models.
+
 ## Spec ambiguities (v1.0) and the reading the RTL takes
 
 1. **Same-edge ordering.** A register write and an internal event (chunk completion, failure,

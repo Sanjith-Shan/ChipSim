@@ -39,6 +39,7 @@ module csdma_axi_master
   input  logic                          gnt_valid,
   input  logic     [CH_W-1:0]           gnt_idx,
   output logic                          accept,
+  output logic                          bus_busy,   // a burst (possibly orphaned) is in flight
 
   // AXI4 master: read address
   output logic                          m_axi_arvalid,
@@ -101,6 +102,7 @@ module csdma_axi_master
   assign cur     = issue ? ch_req[gnt_idx] : lat_q;
   assign cur_own = issue ? gnt_idx : own_q;
   assign accept  = issue;
+  assign bus_busy = busy_q;
 
   always_comb begin
     ch_req_ready = '0;

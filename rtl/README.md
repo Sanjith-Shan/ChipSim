@@ -133,9 +133,11 @@ memory model's `LAT_RD`/`LAT_WR` are defined as seen by the master (see `tb/axi_
 after it is driven and a read takes two cycles. `chipsim_rtl_vec` keeps this out of the
 reported time where the contract allows (docs/CONTRACT.md, "Time model"):
 
-- while no channel is `BUSY`, register ops are real bus accesses but free in vector time, so
-  a `START` is accepted at vector time "now" and events land exactly at the 5.1 times;
-- while a channel is `BUSY`, `R` is a zero-time backdoor read through the debug read port
+- while the engine is idle (no channel `BUSY` **and** no burst in flight on the AXI master,
+  not even a leftover one draining after an abort or soft reset), register ops are real bus
+  accesses but free in vector time, so a `START` is accepted at vector time "now" and events
+  land exactly at the 5.1 times;
+- otherwise (busy, or a leftover burst draining), `R` is a zero-time backdoor read through the debug read port
   (`dbg_raddr`/`dbg_rdata`, the same `reg_read()` function as the AXI4-Lite slave; the
   `debug_port_matches_bus` test checks them against each other on every register, 3283
   times, during a 2-channel transfer); `W` is a real bus write costing one cycle;
@@ -173,7 +175,15 @@ all 0, `vec smoke: 40/40 checks passed`; `mutants.sh` -> 6/6 CAUGHT (one by SVA
 
 Cross-check against the Python spec model (directed vectors):
 `python3 -m harness.crosscheck --models spec-py,rtl --vectors vectors/directed -j 3 --out results/crosscheck/rtl-dbg`
--> 28 of 29 vectors clean; the one divergence is the abort-restart case above.
+-> 28 of 29 vectors clean; the one divergence was the abort-restart case above, which the
+spec now describes (REGISTERS.md 5.2 "Leftover bursts"). Latest runs, 4 models on the directed
+set: 29/29 clean, spec-py:rtl max |dt| 10 ns (tolerance 10 ns). Leftover-burst profile
+(`vectors.gen --seed 1 --count 120 --profile leftover`, rtl vs sc-at): 120/120 clean;
+`timing_leftover_report` n=3735, max |dt| 40 ns, mean |dt| 0.23 ns, 3716 within 10 ns. Every
+larger difference is the RTL being later by the register writes issued while a leftover burst
+drains (1 cycle each, counted per CONTRACT), e.g. `rand_leftover_s1_00100`: 7 writes at one
+vector instant, 2 of them during the drain, START (and its `DESC_ALIGN`) 20 ns later than sc-at,
+whose register writes are zero-time.
 
 ## Runner
 

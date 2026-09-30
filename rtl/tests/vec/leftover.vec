@@ -1,0 +1,17 @@
+# Smoke vector: SOFT_RESET at 700 ns lands in chunk 2's write burst (B at 800 ns); the restart's
+# setup writes are issued while that leftover burst drains, so they cost real cycles
+# (CONTRACT.md "Time model"). Checked by ../vec_smoke.py.
+MW 0x40000000 0010004000000000002000400000000000010000010000000000000000000000
+MF 0x40001000 0x100 0x77
+W 0x014 0x1
+W 0x108 0x40000000
+W 0x100 0x403
+ADV 700
+W 0x00c 0x1
+W 0x014 0x1
+W 0x108 0x40000000
+W 0x100 0x403
+WAIT 0x1 100000
+R 0x020
+R 0x104
+END

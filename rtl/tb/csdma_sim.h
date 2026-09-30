@@ -68,6 +68,9 @@ class CsdmaSim {
 
   uint8_t irq() const { return irq_; }
   uint8_t busy_mask() const;   // CH_STATUS.BUSY of every channel (observation only)
+  bool    bus_busy() const;    // the AXI master has a burst in flight (incl. a leftover one)
+  // Idle in the CONTRACT sense: no channel BUSY and no burst in flight.
+  bool    engine_idle() const { return busy_mask() == 0 && !bus_busy(); }
   // Zero-time backdoor read through the RTL's debug read port: the value a bus read issued
   // now would return, without spending a cycle. Registers have no read side effects.
   uint32_t peek_reg(uint32_t off);

@@ -1,0 +1,9 @@
+#!/bin/sh
+# ChipSim: mount debugfs (dmatest, dynamic debug), then print a fixed marker the harness waits for.
+case "$1" in
+  start|"")
+    mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys/kernel/debug
+    [ -x /etc/chipsim/rc.local ] && /etc/chipsim/rc.local
+    echo "CHIPSIM-BOOT-OK $(uname -r)"
+    ;;
+esac

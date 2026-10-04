@@ -765,7 +765,7 @@ TEST_CASE(at_contention_2) {
     //   [15,18) read ch1 (waiting since 14; ch0's write request at 15 loses: ch0 was last)
     //   [18,21) write ch0 -> done 21   [21,24) write ch1 -> done 24
     CHECK(grant_order(bursts) == (std::vector<unsigned>{0, 1, 0, 1, 0, 1}));
-    CHECK(bursts.back().end == sc_time(cyc(24), SC_NS));
+    CHECK(bursts.back().end == sc_time(static_cast<double>(cyc(24)), SC_NS));
     CHECK(r.edges == (std::vector<Edge>{{0, true, cyc(21)}, {1, true, cyc(24)}}));
     CHECK_EQ(r.perf_cycles(), 21u + 24u);
 }
@@ -781,7 +781,7 @@ TEST_CASE(at_contention_4) {
     sc_time busy = sc_core::SC_ZERO_TIME;
     for (const auto& b : bursts)
         busy += b.end - b.begin;
-    CHECK(busy == sc_time(cyc(48), SC_NS));  // 4 * (6 + 3 + 3): the bus was never idle
+    CHECK(busy == sc_time(static_cast<double>(cyc(48)), SC_NS));  // 4 * (6 + 3 + 3): the bus was never idle
     CHECK(r.edges == (std::vector<Edge>{{0, true, cyc(39)}, {1, true, cyc(42)},
                                         {2, true, cyc(45)}, {3, true, cyc(48)}}));
     CHECK_EQ(r.perf_cycles(), 39u + 42u + 45u + 48u);
@@ -864,7 +864,7 @@ TEST_CASE(at_bus_two_masters) {
     reg_write(m.reg_b, CSDMA_CH_REG(0, CSDMA_CH_DESC_LO), static_cast<std::uint32_t>(DESC + 0x100));
     for (auto* s : {&m.reg_a, &m.reg_b})
         reg_write(*s, CSDMA_CH_REG(0, CSDMA_CH_CTRL), CSDMA_CH_CTRL_ENABLE | CSDMA_CH_CTRL_START);
-    sc_core::sc_start(sc_time(cyc(100), SC_NS));
+    sc_core::sc_start(sc_time(static_cast<double>(cyc(100)), SC_NS));
     Testbench::settle();
     // The two masters' bursts are serialized on the bus exactly like two channels of
     // one engine: 6 bursts back to back (each granted at the previous one's last beat),
@@ -874,7 +874,7 @@ TEST_CASE(at_bus_two_masters) {
               [](const DmaAt::Burst& x, const DmaAt::Burst& y) { return x.begin < y.begin; });
     for (std::size_t i = 1; i < bursts.size(); ++i)
         CHECK(bursts[i].begin == bursts[i - 1].end);
-    CHECK(bursts.back().end == sc_time(cyc(24), SC_NS));
+    CHECK(bursts.back().end == sc_time(static_cast<double>(cyc(24)), SC_NS));
 }
 
 // ---------------------------------------------------------------- LT == AT

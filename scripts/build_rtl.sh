@@ -37,8 +37,14 @@ build() {
   command -v ccache >/dev/null && launcher=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
   local gen=()
   command -v ninja >/dev/null && gen=(-G Ninja)
+  local plat=()
+  # macOS/Homebrew: Verilator's FST writer needs <lz4.h>/-llz4, outside clang's default paths.
+  if [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null; then
+    local hb; hb=$(brew --prefix)
+    plat=(-DCMAKE_CXX_FLAGS="-I$hb/include" -DCMAKE_EXE_LINKER_FLAGS="-L$hb/lib")
+  fi
   if [ ! -f "$BUILD/CMakeCache.txt" ]; then
-    cmake -S "$REPO/rtl" -B "$BUILD" "${gen[@]}" -DCMAKE_BUILD_TYPE=Release "${launcher[@]}"
+    cmake -S "$REPO/rtl" -B "$BUILD" "${gen[@]}" -DCMAKE_BUILD_TYPE=Release "${launcher[@]}" "${plat[@]}"
   fi
   cmake --build "$BUILD" -j "$JOBS"
   install -d "$OUT"

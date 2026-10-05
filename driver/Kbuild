@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+# Out-of-tree build of the ChipSim dmaengine driver. Use scripts/build_driver.sh, or by hand:
+#   make -C <kernel build tree> M=<dir with these files> ARCH=arm64 \
+#        CROSS_COMPILE=aarch64-linux-gnu- CHIPSIM_KSRC=<kernel source tree> \
+#        CHIPSIM_INCLUDE=<repo>/include modules
+#
+# virt-dma.h and the dmaengine.h it includes live in drivers/dma/ and are not exported as
+# public headers; they are taken from the kernel source tree the module is built against.
+
+obj-m += chipsim-dma.o
+
+ifeq ($(CHIPSIM_KSRC),)
+$(error CHIPSIM_KSRC (kernel source tree, for drivers/dma/virt-dma.h) is not set)
+endif
+ifeq ($(CHIPSIM_INCLUDE),)
+$(error CHIPSIM_INCLUDE (repo include/, for chipsim_dma_regs.h) is not set)
+endif
+
+ccflags-y += -I$(CHIPSIM_KSRC)/drivers/dma -I$(CHIPSIM_INCLUDE)

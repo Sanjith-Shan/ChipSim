@@ -1,0 +1,81 @@
+#!/bin/sh
+# Guest side of scripts/run_dmatest.sh (installed as /root/chipsim-dmatest in the initramfs).
+#
+#   chipsim-dmatest channels               dmaengine channel names of the chipsim-dma device(s)
+#   chipsim-dmatest device                 platform device name bound to chipsim-dma
+#   chipsim-dmatest run k=v ... chan ...   set /sys/module/dmatest/parameters/<k>=<v>, add each
+#                                          channel, run dmatest, wait for every thread's summary
+#                                          line and print this pass's summary lines
+#   chipsim-dmatest stats                  /sys/kernel/debug/chipsim-dma/*/stats
+#   chipsim-dmatest dmesg                  the whole kernel log since boot
+#
+# The kernel log is drained (dmesg -c) into $LOG as it goes: a pass with injected faults
+# makes dmatest print thousands of lines, enough to wrap the ring buffer.
+P=/sys/module/dmatest/parameters
+DRV=/sys/bus/platform/drivers/chipsim-dma
+LOG=/root/dmesg.log
+SUMMARY='dmatest: .*summary'
+
+drain() {
+	dmesg -c >> "$LOG"
+}
+
+case "$1" in
+channels)
+	for c in "$DRV"/*/dma/dma*chan*; do
+		if [ -e "$c" ]; then basename "$c"; fi
+	done
+	;;
+device)
+	# Bound devices are the entries with a driver link (not module, bind, uevent, ...).
+	for d in "$DRV"/*; do
+		if [ -L "$d/driver" ]; then basename "$d"; fi
+	done
+	;;
+run)
+	shift
+	drain
+	start=$(wc -l < "$LOG")
+	nchan=0
+	for a in "$@"; do
+		case $a in
+		*=*)	echo "${a#*=}" > "$P/${a%%=*}" || { echo "cannot set $a"; exit 1; } ;;
+		esac
+	done
+	for a in "$@"; do
+		case $a in
+		*=*)	;;
+		*)	echo "$a" > "$P/channel" || { echo "cannot add channel $a"; exit 1; }
+			nchan=$((nchan + 1)) ;;
+		esac
+	done
+	want=$((nchan * $(cat "$P/threads_per_chan")))
+	echo 1 > "$P/run" || exit 1
+	cat "$P/wait" > /dev/null
+	# dmatest's wait ignores threads not yet scheduled; wait for every summary line.
+	i=0
+	while :; do
+		drain
+		n=$(tail -n +$((start + 1)) "$LOG" | grep -c "$SUMMARY")
+		[ "$n" -ge "$want" ] && break
+		i=$((i + 1))
+		if [ $i -ge 120 ]; then
+			echo "only $n of $want dmatest summaries after 120 s"
+			exit 1
+		fi
+		sleep 1
+	done
+	tail -n +$((start + 1)) "$LOG" | grep "$SUMMARY"
+	;;
+stats)
+	cat /sys/kernel/debug/chipsim-dma/*/stats
+	;;
+dmesg)
+	drain
+	cat "$LOG"
+	;;
+*)
+	echo "usage: $0 channels|device|run k=v... chan...|stats|dmesg" >&2
+	exit 2
+	;;
+esac

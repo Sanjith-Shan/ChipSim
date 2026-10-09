@@ -125,3 +125,14 @@ Area: `rtl/` (SystemVerilog DMA, Verilator bench, `chipsim_rtl_vec`).
 9. **`WAIT` result field `lines` (CONTRACT.md).** Not defined whether it is all lines or the
    masked ones. `chipsim_rtl_vec` reports `irq_lines & mask`.
 10. **Parameter precedence (CONTRACT.md).** Vector `P` lines vs `--param`: the command line wins.
+11. **Several register writes at one vector instant while the engine is not idle.** Random
+    cross-check, seed 7, 2000 vectors: 5 vectors (`rand_leftover_s7_00245`, `_00917`, `_01053`,
+    `rand_single_s7_00750`, `_01561`) have the RTL 20-60 ns late. Not an RTL or runner bug: in
+    each, k register writes are issued at one instant while a channel is BUSY or a leftover
+    burst drains after SOFT_RESET/ABORT; each write after the first costs one real bus cycle on
+    the RTL, and per CONTRACT "Time model" those cycles count (the drain progresses in them).
+    Zero-time models charge nothing, so the RTL is (k-1) x 10 ns late. Minimal repro (shrunk
+    from `rand_single_s7_00750`): `W 0x180 0x413` / `W 0xc 0x1` / `W 0x10 0xdc01dd27` /
+    `R 0x10` / `END` -> R at 20 ns on RTL, 0 ns on spec-py. Rule for vectors: while not idle, at
+    most one write per instant beyond the first op after an ADV (an ADV followed by a W is
+    accepted exactly at the vector time), or an ADV past the drain window before further writes.

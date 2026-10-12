@@ -9,6 +9,8 @@
 # public headers; they are taken from the kernel source tree the module is built against.
 
 obj-m += chipsim-dma.o
+# Abort test (driver/test/), loaded by scripts/run_dmatest.sh after dmatest.
+obj-m += test/chipsim-dma-abort-test.o
 
 ifeq ($(CHIPSIM_KSRC),)
 $(error CHIPSIM_KSRC (kernel source tree, for drivers/dma/virt-dma.h) is not set)

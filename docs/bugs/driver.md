@@ -75,3 +75,11 @@ Area: `driver/` (the `chipsim-dma` dmaengine driver and its test tooling),
   (`DMA-API: <dev>: device driver ...` followed by a `WARNING:`).
 - **Fix:** those two banner lines are allow-listed; every other `DMA-API` line still fails
   the run.
+
+## D6. Kernel version in summary.json truncated to "6."
+
+- **Symptom:** one run reported `kernel 6.` instead of `6.18.66-chipsim`.
+- **Caught by:** reading the run report (a 50-iteration check run of the abort test).
+- **Root cause:** `CHIPSIM-BOOT-OK (\S+)` matched as soon as part of the line had arrived on
+  the console; pexpect returns the shortest match available in the buffer at that moment.
+- **Fix:** the pattern requires the end of the line (`CHIPSIM-BOOT-OK (\S+)\r*\n`).

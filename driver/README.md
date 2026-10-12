@@ -11,6 +11,7 @@ build with the `chipsim-dma` device model.
 | `chipsim-dma.c` | the driver (one file, about 690 lines) |
 | `Kbuild` | out-of-tree build; adds the include paths described below |
 | `test/chipsim-dmatest` | guest helper, installed as `/root/chipsim-dmatest` in the initramfs |
+| `test/chipsim-dma-abort-test.c` | test module: terminates a running copy on each channel |
 | `test/dmatest_console.py` | host side: boots, drives the serial console with pexpect, checks |
 | `../scripts/build_driver.sh` | builds the module against the kernel build tree |
 | `../scripts/run_dmatest.sh` | builds, repacks the initramfs, boots, runs dmatest, writes JSON |
@@ -151,7 +152,9 @@ It builds the module, repacks the initramfs with `scripts/repack_rootfs.sh` (mod
    | polled | 1, `polled=Y` | `tx_status` polling via `dma_sync_wait`, `terminate_sync` per test |
    | large | 2-3, `norandom=Y`, 256 KiB | long transfers, chunks split at 4 KiB pages |
 
-3. reads `stats` and `/proc/interrupts` again, `rmmod dmatest chipsim_dma` (exercises
+3. reads `stats` and `/proc/interrupts` again, `rmmod dmatest`;
+4. (not in `--fault` mode) loads `chipsim-dma-abort-test.ko`, see below;
+5. `rmmod chipsim_dma` (exercises
    `free_chan_resources` and the remove path), saves the full kernel log (the guest drains
    `dmesg -c` into `/root/dmesg.log` as it goes, and boots with `log_buf_len=8M`, so nothing
    wraps away), and powers off.
@@ -170,11 +173,34 @@ strings) in `dmesg`. Output: `console.log`, `dmesg.txt`, `summary.json`.
 - No `device_pause`/`device_resume` (the hardware has no pause), no runtime or system PM.
 - Errors are reported per transaction through `dmaengine_result` (`callback_result`).
   `tx_status` of a finished cookie says `DMA_COMPLETE` whatever its result (virt-dma cookies).
-- Not exercised by any test yet: `terminate_all` stopping a transfer the hardware is still
-  copying (the `aborts` counter stayed 0). dmatest only terminates idle channels, or ones
-  whose chain had already finished (the race case, seen in a QEMU trace, see D3).
+- The abort test cannot force the IRQ for an abort's `ERR` to arrive late on another CPU, after
+  the next `START`. That is the case the `IRQ_STATUS` clear in `terminate_all` exists for.
+  Removing that clear still passes, because the IRQ is normally taken as soon as `vc.lock` is
+  released and the handler's no-active-descriptor path consumes it.
 - A virtual platform: QEMU does not model caches, so nothing here demonstrates cache
   coherency handling beyond using the standard DMA API correctly.
+
+### Abort test: terminate_all on a running transfer
+
+dmatest never terminates a transfer the hardware is still copying, so
+`test/chipsim-dma-abort-test.c` does it through the public dmaengine API, once per channel:
+
+1. Submit a 4 MiB memcpy. That is 32768 chunks of 36 cycles, 11.8 ms of guest time
+   (spec 5.1).
+2. Poll `tx_status` until the residue drops below `len`, then `dmaengine_terminate_sync()`.
+3. Check the completion callback did not report success and `tx_status` is not
+   `DMA_COMPLETE`.
+4. Check the destination. dst is prefilled with `~src` and both buffers are page aligned, so
+   the first differing byte gives the abort boundary D (a multiple of 128).
+   - `dst[0, D)` must equal src. The in-flight chunk `[D, D+128)` is undefined (spec 4.3) and
+     not checked. `[D+128, len)` must be untouched.
+   - D must be at or beyond the progress seen before the abort (`len - residue`).
+5. Run a fresh 1 MiB copy, which must complete with correct data.
+
+`dmatest_console.py` then checks the driver's counters per channel (`aborts` +1, `transfers`
++1 for the fresh copy, `errors` +0) and `IRQ_STATUS == 0`. As a check of the test itself, a
+driver with the `ABORT` write removed from `terminate_all` fails every channel. Data was
+written past the in-flight chunk, or the copy ran to completion, and `aborts` stayed 0.
 
 ### Fault injection: the error path
 
@@ -231,6 +257,17 @@ perf_bytes=36504896
  22:        625          0    GICv3  45 Level     b000000.dma:ch1
  23:        520          0    GICv3  46 Level     b000000.dma:ch2
  24:        520          0    GICv3  47 Level     b000000.dma:ch3
+```
+
+Abort test, from the next `run_dmatest.sh normal` run (after it was added; its dmatest part
+again had 3165 tests, 0 failures). Debug kernel: aborted at 569856 / 137472 / 427904 / 91904 bytes, also
+all PASS. Counters after it: `aborts=1` on every channel, `IRQ_STATUS = 0x00000000`.
+
+```
+  [abort] dma0chan0: PASS aborted at 98816 of 4194304 bytes (residue 4175232 before terminate), fresh 1048576-byte copy ok
+  [abort] dma0chan1: PASS aborted at 69248 of 4194304 bytes (residue 4182912 before terminate), fresh 1048576-byte copy ok
+  [abort] dma0chan2: PASS aborted at 76800 of 4194304 bytes (residue 4178304 before terminate), fresh 1048576-byte copy ok
+  [abort] dma0chan3: PASS aborted at 73344 of 4194304 bytes (residue 4180608 before terminate), fresh 1048576-byte copy ok
 ```
 
 Fault injection, `scripts/run_dmatest.sh normal --iterations 200 --fault <kind>:<rate>`:

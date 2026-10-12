@@ -11,7 +11,8 @@
 #            dmatest failures are expected and must equal the driver's error count
 #   --qemu-args  extra QEMU arguments, e.g. "-trace chipsim_dma_irq -D /tmp/q.log"
 #
-# Steps: build the module (scripts/build_driver.sh, incremental), lay out an extra rootfs dir
+# Steps: build the modules (driver + driver/test/chipsim-dma-abort-test, run after dmatest
+# except in --fault mode), scripts/build_driver.sh, incremental), lay out an extra rootfs dir
 # (lib/modules/<kver>/extra/chipsim-dma.ko, /root/chipsim-dmatest), repack the initramfs with
 # scripts/repack_rootfs.sh, then driver/test/dmatest_console.py boots it through
 # scripts/run_boot.sh linux on our QEMU and drives the serial console (see that file).
@@ -54,6 +55,8 @@ OUTDIR=$(cd "$OUTDIR" && pwd)
 EXTRA=$OUTDIR/extra
 rm -rf "$EXTRA"
 install -D -m 0644 "$KO" "$EXTRA/lib/modules/$KVER/extra/chipsim-dma.ko"
+install -D -m 0644 "${KO/chipsim-dma/chipsim-dma-abort-test}" \
+  "$EXTRA/lib/modules/$KVER/extra/chipsim-dma-abort-test.ko"
 install -D -m 0755 "$ROOT/driver/test/chipsim-dmatest" "$EXTRA/root/chipsim-dmatest"
 "$ROOT/scripts/repack_rootfs.sh" --kernel "$VARIANT" --out "$OUTDIR/rootfs.cpio.gz" "$EXTRA"
 

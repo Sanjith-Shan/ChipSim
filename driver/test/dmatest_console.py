@@ -24,6 +24,9 @@ import pexpect
 
 GUEST_TOOL = "/root/chipsim-dmatest"
 MODULE = "chipsim-dma"
+ABORT_TEST = "chipsim-dma-abort-test"
+ABORT_RE = re.compile(r"chipsim_dma_abort_test: (?P<chan>\S+): (?P<res>PASS|FAIL) (?P<msg>.*?)\r?$",
+                      re.M)
 
 SUMMARY_RE = re.compile(
     r"dmatest: (?P<thread>\S+): summary (?P<tests>\d+) tests, (?P<failures>\d+) failures "
@@ -160,7 +163,7 @@ class Run:
         r["qemu_version"] = subprocess.run([qemu, "--version"], capture_output=True,
                                            text=True).stdout.splitlines()[0]
         t_boot = time.monotonic()
-        r["kernel"] = con.expect(r"CHIPSIM-BOOT-OK (\S+)", timeout=a.boot_timeout).group(1)
+        r["kernel"] = con.expect(r"CHIPSIM-BOOT-OK (\S+)\r*\n", timeout=a.boot_timeout).group(1)
         r["boot_s"] = round(time.monotonic() - t_boot, 1)
 
         # Shell up. Keep the console to crit and worse: printk output interleaves with command
@@ -176,6 +179,8 @@ class Run:
         if self.tests(con):
             # Unload: exercises free_chan_resources and the remove path.
             self.must(con, "rmmod dmatest")
+            if not self.args.fault:
+                self.abort_test(con)
             self.must(con, f"rmmod {MODULE.replace('-', '_')}")
 
         _, dmesg = con.sh(f"{GUEST_TOOL} dmesg", timeout=300)
@@ -230,15 +235,46 @@ class Run:
                                 "params": p["params"], "wall_s": wall, "summaries": new})
 
         # Counters: debugfs, hardware PERF, interrupts.
-        stats = self.must(con, f"{GUEST_TOOL} stats")
-        r["debugfs"] = {
-            "channels": [{k: int(v) for k, v in m.groupdict().items()}
-                         for m in STATS_CH_RE.finditer(stats)],
-            **{m["k"]: int(m["v"]) for m in STATS_PERF_RE.finditer(stats)}}
+        r["debugfs"] = self.stats(con)
         r["irqs"] = {ch: n - irqs_before.get(ch, 0)
                      for ch, n in self.irq_counts(con, dev[0]).items()}
         self.totals()
         return True
+
+    def stats(self, con: Console) -> dict:
+        """The driver's debugfs stats: per-channel counters and the PERF registers."""
+        out = self.must(con, f"{GUEST_TOOL} stats")
+        return {"channels": [{k: int(v) for k, v in m.groupdict().items()}
+                             for m in STATS_CH_RE.finditer(out)],
+                **{m["k"]: int(m["v"]) for m in STATS_PERF_RE.finditer(out)}}
+
+    def abort_test(self, con: Console) -> None:
+        """chipsim-dma-abort-test.ko: terminate a running copy on every channel (see its
+        header). Then each channel must show exactly one more abort and one more transfer
+        (the fresh copy), no new error, and IRQ_STATUS must be clear."""
+        r = self.result
+        before = self.stats(con)["channels"]
+        self.must(con, f"insmod /lib/modules/$(uname -r)/extra/{ABORT_TEST}.ko", timeout=300)
+        _, out = con.sh(f"dmesg | grep '{ABORT_TEST.replace('-', '_')}: '")
+        lines = [m.groupdict() for m in ABORT_RE.finditer(out)]
+        after = self.stats(con)["channels"]
+        regs = self.must(con, f"cat /sys/kernel/debug/{MODULE}/{r['device']}/regs")
+        m = re.search(r"IRQ_STATUS = (0x[0-9a-f]+)", regs)
+        irq_status = int(m.group(1), 16) if m else None
+        self.must(con, f"rmmod {ABORT_TEST.replace('-', '_')}")
+
+        delta = [{k: a[k] - b[k] for k in ("transfers", "errors", "aborts")}
+                 for a, b in zip(after, before)]
+        r["abort_test"] = {"lines": lines, "delta": delta,
+                           "aborts": [c["aborts"] for c in after],
+                           "irq_status": irq_status}
+        self.check(len(lines) == 4, f"abort test: {len(lines)} result lines, want 4")
+        for ln in lines:
+            self.check(ln["res"] == "PASS", f"abort test: {ln['chan']}: {ln['res']} {ln['msg']}")
+        for ch, d in enumerate(delta):
+            self.check(d == {"transfers": 1, "errors": 0, "aborts": 1},
+                       f"abort test: ch{ch} counter change {d}, want 1 transfer, 1 abort")
+        self.check(irq_status == 0, f"abort test: IRQ_STATUS {irq_status} after the test")
 
     @staticmethod
     def irq_counts(con: Console, dev: str) -> dict[str, int]:
@@ -289,6 +325,8 @@ class Run:
             for s in p["summaries"]:
                 print(f"  [{p['name']}] {s['thread']}: summary {s['tests']} tests, "
                       f"{s['failures']} failures {s['iops']} iops {s['kbps']} KB/s ({s['err']})")
+        for ln in r.get("abort_test", {}).get("lines", []):
+            print(f"  [abort] {ln['chan']}: {ln['res']} {ln['msg']}")
         print(f"dmatest: {r.get('tests')} tests, {r.get('failures')} failures, "
               f"{r.get('bytes')} bytes, {r['wall_s']} s -> {'PASS' if r['ok'] else 'FAIL'}")
         for p in self.problems:

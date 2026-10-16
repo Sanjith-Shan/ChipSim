@@ -1,0 +1,88 @@
+     0.022 | run_boot: /usr/bin/qemu-system-aarch64 -machine virt,secure=on,virtualization=on,gic-version=3 -cpu cortex-a57 -smp 2 -m 1024 -nographic -no-reboot -bios /home/sulla_claw/chipsim/work/out/flash.bin -device loader,file=/home/sulla_claw/chipsim/work/out/baremetal/chipsim_bm.bin,addr=0x41000000,force-raw=on -device loader,file=/home/sulla_claw/chipsim/work/out/boot-baremetal.scr,addr=0x40c00000,force-raw=on -qmp unix:/tmp/chipsim-qmp-k47c67fw/qmp.sock,server=on,wait=off
+     0.142 | NOTICE:  Booting Trusted Firmware
+     0.142 | NOTICE:  BL1: v2.16.0(release):v2.16.0
+     0.142 | NOTICE:  BL1: Built : 10:28:43, Dec  4 2026
+     0.142 | INFO:    BL1: RAM 0xe0ee000 - 0xe0f6000
+     0.142 | INFO:    BL1: Loading BL2
+     0.142 | INFO:    Loading image id=1 at address 0xe05b000
+     0.142 | INFO:    Image id=1 loaded: 0xe05b000 - 0xe062200
+     0.142 | NOTICE:  BL1: Booting BL2
+     0.142 | INFO:    Entry point address = 0xe05b000
+     0.142 | INFO:    SPSR = 0x3c5
+     0.145 | NOTICE:  BL2: v2.16.0(release):v2.16.0
+     0.146 | NOTICE:  BL2: Built : 10:28:52, Dec  4 2026
+     0.147 | INFO:    BL2: Doing platform setup
+     0.155 | INFO:    BL2: Loading image id 3
+     0.160 | INFO:    Loading image id=3 at address 0xe090000
+     0.163 | INFO:    Image id=3 loaded: 0xe090000 - 0xe09c067
+     0.164 | INFO:    BL2: Loading image id 5
+     0.166 | INFO:    Loading image id=5 at address 0x60000000
+     0.175 | INFO:    Image id=5 loaded: 0x60000000 - 0x60170cb8
+     0.177 | NOTICE:  BL1: Booting BL31
+     0.179 | INFO:    Entry point address = 0xe090000
+     0.180 | INFO:    SPSR = 0x3cd
+     0.184 | NOTICE:  BL31: v2.16.0(release):v2.16.0
+     0.186 | NOTICE:  BL31: Built : 10:28:57, Dec  4 2026
+     0.188 | INFO:    GICv3 without legacy support detected.
+     0.191 | INFO:    ARM GICv3 driver initialized in EL3
+     0.193 | INFO:    Maximum SPI INTID supported: 287
+     0.196 | INFO:    BL31: Initializing runtime services
+     0.198 | INFO:    BL31: Preparing for EL3 exit to normal world
+     0.200 | INFO:    Entry point address = 0x60000000
+     0.201 | INFO:    SPSR = 0x3c9
+     0.213 | 
+     0.213 | 
+     0.215 | U-Boot 2026.10 (Dec 04 2026 - 10:26:40 -0800)
+     0.215 | 
+     0.220 | DRAM:  1 GiB
+     0.229 | using memory 0x7e44d000-0x7f48d000 for malloc()
+     0.280 | Core:  51 devices, 14 uclasses, devicetree: board
+     0.468 | Flash: 32 MiB
+     0.491 | Loading Environment from nowhere... OK
+     0.502 | In:    serial,usbkbd
+     0.502 | Out:   serial,vidconsole
+     0.502 | Err:   serial,vidconsole
+     0.515 | No USB controllers found
+     0.519 | Net:   eth0: virtio-net#32
+     0.525 | 
+     0.528 | Hit any key to stop autoboot: 0
+     0.531 | ## Executing script at 40c00000
+     0.535 | chipsim: go 0x41000000 (bare-metal test, EL2, MMU/caches off)
+     0.538 | ## Starting application at 0x41000000 ...
+     0.538 | 
+     0.541 | ChipSim bare-metal DMA test (DMA spec 1.0, virtual platform)
+     0.544 | entry: EL2, MMU off, D-cache off; image 0x41000000-0x41008d60
+     0.546 | mode: standard (fault injection must be off)
+     0.548 | [ RUN ] sync_exceptions
+     0.552 |         UDF -> EC 0x00; load from 0x80000000 -> EC 0x25 DFSC 0x10 (external abort)
+     0.554 | [ OK ] sync_exceptions
+     0.554 | [ RUN ] gic_sgi
+     0.556 | [ OK ] gic_sgi
+     0.929 | [ RUN ] gic_timer_ppi
+     0.929 | [ OK ] gic_timer_ppi
+     0.929 | [ RUN ] dma_probe
+     0.929 | [FAIL] dma_probe: no DMA block at 0x0b000000: reading ID took a synchronous exception (ESR=0x96000010 EC=0x25 DFSC=0x10). Is this QEMU built with the chipsim-dma device?
+     0.929 | [ RUN ] power_on_values
+     0.929 | [FAIL] power_on_values: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] id_version_caps
+     0.929 | [FAIL] id_version_caps: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] reset_values
+     0.929 | [FAIL] reset_values: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] register_access
+     0.929 | [FAIL] register_access: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] polled_copy/ch0
+     0.929 | [FAIL] polled_copy/ch0: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] polled_copy/ch1
+     0.929 | [FAIL] polled_copy/ch1: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] polled_copy/ch2
+     0.929 | [FAIL] polled_copy/ch2: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] polled_copy/ch3
+     0.929 | [FAIL] polled_copy/ch3: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] irq_chain/ch0
+     0.929 | [FAIL] irq_chain/ch0: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] irq_chain/ch1
+     0.929 | [FAIL] irq_chain/ch1: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] irq_chain/ch2
+     0.929 | [FAIL] irq_chain/ch2: skipped: no ChipSim DMA block at 0x0b000000
+     0.929 | [ RUN ] irq_chain/ch3
+     0.929 | [FAIL] irq_chain/c

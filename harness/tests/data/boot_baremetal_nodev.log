@@ -1,0 +1,157 @@
+run_boot: /usr/bin/qemu-system-aarch64 -machine virt,secure=on,gic-version=3 -cpu cortex-a57 -smp 2 -m 1024 -nographic -no-reboot -bios /home/sulla_claw/chipsim/work/out/flash.bin -device loader,file=/home/sulla_claw/chipsim/work/out/baremetal/chipsim_bm.bin,addr=0x41000000,force-raw=on -device loader,file=/home/sulla_claw/chipsim/work/out/boot-baremetal.scr,addr=0x40c00000,force-raw=on
+NOTICE:  Booting Trusted Firmware
+NOTICE:  BL1: v2.16.0(release):v2.16.0
+NOTICE:  BL1: Built : 10:28:43, Dec  4 2026
+INFO:    BL1: RAM 0xe0ee000 - 0xe0f6000
+INFO:    BL1: Loading BL2
+INFO:    Loading image id=1 at address 0xe05b000
+INFO:    Image id=1 loaded: 0xe05b000 - 0xe062200
+NOTICE:  BL1: Booting BL2
+INFO:    Entry point address = 0xe05b000
+INFO:    SPSR = 0x3c5
+NOTICE:  BL2: v2.16.0(release):v2.16.0
+NOTICE:  BL2: Built : 10:28:52, Dec  4 2026
+INFO:    BL2: Doing platform setup
+INFO:    BL2: Loading image id 3
+INFO:    Loading image id=3 at address 0xe090000
+INFO:    Image id=3 loaded: 0xe090000 - 0xe09c067
+INFO:    BL2: Loading image id 5
+INFO:    Loading image id=5 at address 0x60000000
+INFO:    Image id=5 loaded: 0x60000000 - 0x60170cb8
+NOTICE:  BL1: Booting BL31
+INFO:    Entry point address = 0xe090000
+INFO:    SPSR = 0x3cd
+NOTICE:  BL31: v2.16.0(release):v2.16.0
+NOTICE:  BL31: Built : 10:28:57, Dec  4 2026
+INFO:    GICv3 without legacy support detected.
+INFO:    ARM GICv3 driver initialized in EL3
+INFO:    Maximum SPI INTID supported: 287
+INFO:    BL31: Initializing runtime services
+INFO:    BL31: Preparing for EL3 exit to normal world
+INFO:    Entry point address = 0x60000000
+INFO:    SPSR = 0x3c5
+
+
+U-Boot 2026.10 (Dec 04 2026 - 10:26:40 -0800)
+
+DRAM:  1 GiB
+using memory 0x7e44d000-0x7f48d000 for malloc()
+Core:  51 devices, 14 uclasses, devicetree: board
+Flash: 32 MiB
+Loading Environment from nowhere...Loading Environment from nowhere... OK
+In:    serial,usbkbd
+Out:   serial,vidconsole
+Err:   serial,vidconsole
+No USB controllers found
+Net:   eth0: virtio-net#32
+[?25h
+[2KHit any key to stop autoboot: 0
+## Executing script at 40c00000
+chipsim: go 0x41000000 (bare-metal test, EL2, MMU/caches off)
+## Starting application at 0x41000000 ...
+
+ChipSim bare-metal DMA test (DMA spec 1.0, virtual platform)
+entry: EL1, MMU off, D-cache off; image 0x41000000-0x41008d60
+mode: standard (fault injection must be off)
+[ RUN ] sync_exceptions
+        UDF -> EC 0x00; load from 0x80000000 -> EC 0x25 DFSC 0x10 (external abort)
+[ OK ] sync_exceptions
+[ RUN ] gic_sgi
+[ OK ] gic_sgi
+[ RUN ] gic_timer_ppi
+[ OK ] gic_timer_ppi
+[ RUN ] dma_probe
+[FAIL] dma_probe: no DMA block at 0x0b000000: reading ID took a synchronous exception (ESR=0x96000010 EC=0x25 DFSC=0x10). Is this QEMU built with the chipsim-dma device?
+[ RUN ] power_on_values
+[FAIL] power_on_values: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] id_version_caps
+[FAIL] id_version_caps: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] reset_values
+[FAIL] reset_values: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] register_access
+[FAIL] register_access: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] polled_copy/ch0
+[FAIL] polled_copy/ch0: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] polled_copy/ch1
+[FAIL] polled_copy/ch1: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] polled_copy/ch2
+[FAIL] polled_copy/ch2: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] polled_copy/ch3
+[FAIL] polled_copy/ch3: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] irq_chain/ch0
+[FAIL] irq_chain/ch0: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] irq_chain/ch1
+[FAIL] irq_chain/ch1: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] irq_chain/ch2
+[FAIL] irq_chain/ch2: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] irq_chain/ch3
+[FAIL] irq_chain/ch3: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] w1c_line/ch0
+[FAIL] w1c_line/ch0: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] w1c_line/ch1
+[FAIL] w1c_line/ch1: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] w1c_line/ch2
+[FAIL] w1c_line/ch2: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] w1c_line/ch3
+[FAIL] w1c_line/ch3: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] error_outside_ram/ch0
+[FAIL] error_outside_ram/ch0: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] error_outside_ram/ch1
+[FAIL] error_outside_ram/ch1: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] error_outside_ram/ch2
+[FAIL] error_outside_ram/ch2: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] error_outside_ram/ch3
+[FAIL] error_outside_ram/ch3: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] error_codes
+[FAIL] error_codes: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] abort/ch0
+[FAIL] abort/ch0: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] abort/ch1
+[FAIL] abort/ch1: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] abort/ch2
+[FAIL] abort/ch2: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] abort/ch3
+[FAIL] abort/ch3: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] soft_reset
+[FAIL] soft_reset: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] concurrent_4ch
+[FAIL] concurrent_4ch: skipped: no ChipSim DMA block at 0x0b000000
+[ RUN ] perf_counters
+[FAIL] perf_counters: skipped: no ChipSim DMA block at 0x0b000000
+CHIPSIM-BAREMETAL: FAIL (29/32)
+INFO:    PSCI Power Domain Map:
+INFO:      Domain Node : Level 1, parent_node 4294967295, State ON (0x0)
+INFO:      Domain Node : Level 1, parent_node 4294967295, State OFF (0x2)
+INFO:      CPU Node : MPID 0x0, parent_node 0, State ON (0x0)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 0, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+INFO:      CPU Node : MPID 0xffffffffffffffff, parent_node 1, State OFF (0x2)
+ERROR:   QEMU System Power off: with GPIO.

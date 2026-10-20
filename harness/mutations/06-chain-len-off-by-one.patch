@@ -1,0 +1,16 @@
+Mutation: CHAIN_LEN error after 257 descriptors instead of 256
+Spec: 4.2 (chain longer than 256 descriptors)
+Expect: qtest errors (if it walks 256); crosscheck chain-length vector; baremetal error_codes
+Kind: single-line model bug for `python -m harness inject` (never applied to the real build)
+
+--- a/qemu/hw/dma/chipsim_dma.c
++++ b/qemu/hw/dma/chipsim_dma.c
+@@ -209,7 +209,7 @@
+ {
+     ChipsimDmaChannel *ch = &s->ch[n];
+ 
+-    if (ch->desc_count == CSDMA_MAX_CHAIN) {
++    if (ch->desc_count == CSDMA_MAX_CHAIN + 1) {
+         ch_fail(s, n, CSDMA_ERR_CHAIN_LEN, t);
+         return;
+     }

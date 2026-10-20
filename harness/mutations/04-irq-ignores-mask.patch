@@ -1,0 +1,16 @@
+Mutation: the interrupt lines ignore IRQ_MASK (line = any IRQ_STATUS bit of the channel)
+Spec: 2.1 (line equation)
+Expect: qtest w1c-and-lines; baremetal polled_copy (line must stay low while masked)
+Kind: single-line model bug for `python -m harness inject` (never applied to the real build)
+
+--- a/qemu/hw/dma/chipsim_dma.c
++++ b/qemu/hw/dma/chipsim_dma.c
+@@ -445,7 +445,7 @@
+ 
+ static void update_irqs(ChipsimDmaState *s)
+ {
+-    uint32_t active = s->irq_status & s->irq_mask;
++    uint32_t active = s->irq_status;
+ 
+     for (int n = 0; n < CSDMA_NUM_CH; n++) {
+         bool level = active & CSDMA_IRQ_CH_ALL(n);

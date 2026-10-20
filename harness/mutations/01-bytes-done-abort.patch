@@ -1,0 +1,16 @@
+Mutation: BYTES_DONE counts one chunk too many on ABORT
+Spec: 4.3 (abort: BYTES_DONE = bytes of completed chunks)
+Expect: qtest /chipsim-dma/abort; crosscheck abort vectors; baremetal abort/chN
+Kind: single-line model bug for `python -m harness inject` (never applied to the real build)
+
+--- a/qemu/hw/dma/chipsim_dma.c
++++ b/qemu/hw/dma/chipsim_dma.c
+@@ -554,7 +554,7 @@
+      */
+     if ((val & CSDMA_CH_CTRL_ABORT) && ch_busy(ch)) {
+         trace_chipsim_dma_abort(n, now);
+-        ch_fail(s, n, CSDMA_ERR_ABORTED, now);
++        ch->bytes_done += ch->chunk, ch_fail(s, n, CSDMA_ERR_ABORTED, now);
+     }
+ 
+     if ((val & CSDMA_CH_CTRL_START) && (ch->ctrl & CSDMA_CH_CTRL_ENABLE) &&

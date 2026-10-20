@@ -1,0 +1,16 @@
+Mutation: a W1C write to IRQ_STATUS clears every bit, not just the ones written
+Spec: 2.1 (IRQ_STATUS is W1C)
+Expect: qtest w1c-and-lines; baremetal w1c_line; crosscheck W1C vectors
+Kind: single-line model bug for `python -m harness inject` (never applied to the real build)
+
+--- a/qemu/hw/dma/chipsim_dma.c
++++ b/qemu/hw/dma/chipsim_dma.c
+@@ -711,7 +711,7 @@
+                     clear &= ~BIT(b);
+                 }
+             }
+-            s->irq_status &= ~clear;
++            s->irq_status = 0;
+             break;
+         }
+         case CSDMA_IRQ_MASK:

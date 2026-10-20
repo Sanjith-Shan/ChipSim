@@ -1,0 +1,16 @@
+Mutation: a destination bus error reports ERR_CODE SRC_BUSERR (2) instead of DST_BUSERR (3)
+Spec: 2.2 (ERR_CODE table)
+Expect: qtest errors; crosscheck error vectors; baremetal error_codes
+Kind: single-line model bug for `python -m harness inject` (never applied to the real build)
+
+--- a/qemu/hw/dma/chipsim_dma.c
++++ b/qemu/hw/dma/chipsim_dma.c
+@@ -303,7 +303,7 @@
+         !bus_ok(s, addr, ch->chunk, true) ||
+         address_space_write(&s->as, addr, MEMTXATTRS_UNSPECIFIED,
+                             ch->buf, ch->chunk) != MEMTX_OK) {
+-        ch_fail(s, n, CSDMA_ERR_DST_BUSERR, t);
++        ch_fail(s, n, CSDMA_ERR_SRC_BUSERR, t);
+         return;
+     }
+     ch->bytes_done += ch->chunk;

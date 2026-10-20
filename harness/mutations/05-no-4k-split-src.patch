@@ -1,0 +1,16 @@
+Mutation: chunks no longer split at 4 KiB source page boundaries (data still correct, timing is not)
+Spec: 4.1 (chunk size rule)
+Expect: qtest 4k-boundary; crosscheck timing on page-crossing vectors; baremetal perf_counters
+Kind: single-line model bug for `python -m harness inject` (never applied to the real build)
+
+--- a/qemu/hw/dma/chipsim_dma.c
++++ b/qemu/hw/dma/chipsim_dma.c
+@@ -70,7 +70,7 @@
+     uint32_t n = CSDMA_BUS_BYTES << MIN(ch->burst, CSDMA_MAX_BURST_LOG2);
+ 
+     n = MIN(n, ch->len - pos);
+-    n = MIN(n, CSDMA_PAGE_SIZE - (s % CSDMA_PAGE_SIZE));
++    n = MIN(n, 2 * CSDMA_PAGE_SIZE - (s % CSDMA_PAGE_SIZE));
+     n = MIN(n, CSDMA_PAGE_SIZE - (d % CSDMA_PAGE_SIZE));
+     return n;
+ }

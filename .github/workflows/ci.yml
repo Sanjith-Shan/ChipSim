@@ -1,0 +1,209 @@
+# ChipSim CI: the same harness commands a developer runs, headless, on ubuntu-24.04.
+#
+#   fast     unit tests, mutation patches apply, ladder stage 0 (spec)       ~2 min
+#   models   SystemC + RTL build and tests (ladder "models")                 cached
+#   qemu     QEMU build, ladder smoke -> qtest -> crosscheck (+ seeded random)
+#   boot     TF-A/U-Boot/Linux/rootfs/bare metal/driver, ladder stages 2-4
+#
+# Build outputs live in $CHIPSIM_WORK and are cached per component, keyed on versions.env and
+# the component's sources; `python -m harness build` then skips anything whose stamp still
+# matches. Every job uploads results/ and writes the ladder table to the job summary.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      random:
+        description: "extra constrained-random cross-check vectors"
+        default: "200"
+
+env:
+  CHIPSIM_WORK: /home/runner/chipsim/work
+  PYTHONUNBUFFERED: "1"
+  RANDOM_VECTORS: ${{ github.event.inputs.random || '200' }}
+
+jobs:
+  fast:
+    name: lint, spec, python tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pexpect pytest
+      - name: Python unit tests
+        run: python -m pytest -q harness/tests tools/regmap/tests vectors/tests
+      - name: Mutation patches apply to the current device source
+        run: python -m harness inject --check
+      - name: "Ladder stage 0: spec"
+        run: python -m harness run spec
+      - name: Job summary
+        if: always()
+        run: python -m harness report results/spec >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-fast
+          path: results/
+
+  models:
+    name: SystemC + RTL models
+    runs-on: ubuntu-24.04
+    needs: fast
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pexpect pytest
+      - name: Packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build ccache verilator
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.CHIPSIM_WORK }}/src/systemc
+            ${{ env.CHIPSIM_WORK }}/build/systemc-lib
+            ${{ env.CHIPSIM_WORK }}/out/systemc
+            ${{ env.CHIPSIM_WORK }}/stamps/systemc.json
+          key: systemc-${{ hashFiles('scripts/versions.env', 'scripts/build_systemc.sh', 'systemc/**', 'include/**') }}
+          restore-keys: systemc-
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.CHIPSIM_WORK }}/build/rtl
+            ${{ env.CHIPSIM_WORK }}/out/rtl
+            ${{ env.CHIPSIM_WORK }}/stamps/rtl.json
+          key: rtl-${{ hashFiles('scripts/build_rtl.sh', 'rtl/**', 'include/**') }}
+          restore-keys: rtl-
+      - name: Build
+        run: python -m harness build systemc rtl
+      - name: "Ladder: models"
+        run: python -m harness run models
+      - name: Job summary
+        if: always()
+        run: python -m harness report results/models >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-models
+          path: results/
+
+  qemu:
+    name: QEMU, qtest, cross-check
+    runs-on: ubuntu-24.04
+    needs: models
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pexpect pytest
+      - name: Packages
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          build-essential git ninja-build pkg-config python3-venv ccache cmake verilator
+          libglib2.0-dev libfdt-dev libpixman-1-dev zlib1g-dev libslirp-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.CHIPSIM_WORK }}/src/qemu
+            ${{ env.CHIPSIM_WORK }}/build/qemu
+            ${{ env.CHIPSIM_WORK }}/out/qemu
+            ${{ env.CHIPSIM_WORK }}/stamps/qemu.json
+          key: qemu-${{ hashFiles('scripts/versions.env', 'scripts/build_qemu.sh', 'qemu/hw/**', 'qemu/include/**', 'qemu/tests/qtest/**', 'qemu/patches/**', 'include/**') }}
+          restore-keys: qemu-
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.CHIPSIM_WORK }}/src/systemc
+            ${{ env.CHIPSIM_WORK }}/build/systemc-lib
+            ${{ env.CHIPSIM_WORK }}/out/systemc
+            ${{ env.CHIPSIM_WORK }}/stamps/systemc.json
+          key: systemc-${{ hashFiles('scripts/versions.env', 'scripts/build_systemc.sh', 'systemc/**', 'include/**') }}
+          restore-keys: systemc-
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.CHIPSIM_WORK }}/build/rtl
+            ${{ env.CHIPSIM_WORK }}/out/rtl
+            ${{ env.CHIPSIM_WORK }}/stamps/rtl.json
+          key: rtl-${{ hashFiles('scripts/build_rtl.sh', 'rtl/**', 'include/**') }}
+          restore-keys: rtl-
+      - name: Build
+        run: python -m harness build qemu systemc rtl
+      - name: "Ladder: smoke -> qtest -> crosscheck (directed + seeded random)"
+        run: >
+          python -m harness ladder --from smoke --to crosscheck --skip models
+          --random "$RANDOM_VECTORS" --seed "${{ github.run_number }}"
+      - name: Job summary
+        if: always()
+        run: python -m harness report results/ladder >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-qemu
+          path: results/
+
+  boot:
+    name: Boot chain, ladder stages 2-4
+    runs-on: ubuntu-24.04
+    needs: qemu
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pexpect pytest
+      - name: Packages
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          build-essential git ninja-build pkg-config python3-venv ccache
+          libglib2.0-dev libfdt-dev libpixman-1-dev zlib1g-dev libslirp-dev
+          gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu flex bison bc libssl-dev libelf-dev
+          dwarves libgnutls28-dev uuid-dev python3-dev swig python3-pyelftools u-boot-tools
+          device-tree-compiler cpio rsync unzip file wget python3-pexpect
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.CHIPSIM_WORK }}/src/qemu
+            ${{ env.CHIPSIM_WORK }}/build/qemu
+            ${{ env.CHIPSIM_WORK }}/out/qemu
+            ${{ env.CHIPSIM_WORK }}/stamps/qemu.json
+          key: qemu-${{ hashFiles('scripts/versions.env', 'scripts/build_qemu.sh', 'qemu/hw/**', 'qemu/include/**', 'qemu/tests/qtest/**', 'qemu/patches/**', 'include/**') }}
+          restore-keys: qemu-
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.CHIPSIM_WORK }}/src
+            !${{ env.CHIPSIM_WORK }}/src/qemu
+            !${{ env.CHIPSIM_WORK }}/src/systemc
+            ${{ env.CHIPSIM_WORK }}/dl
+            ${{ env.CHIPSIM_WORK }}/build/u-boot
+            ${{ env.CHIPSIM_WORK }}/build/tf-a
+            ${{ env.CHIPSIM_WORK }}/build/linux
+            ${{ env.CHIPSIM_WORK }}/build/buildroot
+            ${{ env.CHIPSIM_WORK }}/out
+            !${{ env.CHIPSIM_WORK }}/out/qemu
+            ${{ env.CHIPSIM_WORK }}/stamps
+            !${{ env.CHIPSIM_WORK }}/stamps/qemu.json
+          key: boot-${{ hashFiles('scripts/versions.env', 'scripts/build_*.sh', 'scripts/repack_rootfs.sh', 'boot/**', 'baremetal/**', 'driver/**', 'include/**') }}
+          restore-keys: boot-
+      - name: Build
+        run: python -m harness build qemu uboot tfa linux rootfs baremetal driver
+      - name: "Ladder: baremetal -> boot -> linux"
+        run: python -m harness ladder --from baremetal --to linux --timeout-scale 2
+      - name: Job summary
+        if: always()
+        run: python -m harness report results/ladder >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-boot
+          path: results/

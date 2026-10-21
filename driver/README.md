@@ -134,7 +134,18 @@ scripts/run_dmatest.sh normal [--iterations N] [--out DIR]
 scripts/run_dmatest.sh debug              # Image.debug: KASAN + DMA_API_DEBUG + lockdep
 scripts/run_dmatest.sh normal --fault desc:5            # error path, see below
 scripts/run_dmatest.sh normal --qemu-args "-trace chipsim_dma_irq -D /tmp/q.log"
+scripts/run_dmatest.sh normal --out DIR -- -qmp unix:/tmp/q.sock,server=on,wait=off \
+    -trace 'chipsim_dma_*' -D /tmp/trace.log
 ```
+
+Everything after a literal `--` goes verbatim to `scripts/run_boot.sh`, and from there to QEMU:
+QMP, traces, `-global` device properties. `--qemu-args` (one string, split on spaces) and
+`--fault` still work and combine with it. QEMU trace output goes to stderr, which is the
+console pty, unless `-D FILE` is given; use `-D` so traces do not mix with the serial console
+being parsed. Fault mode (fault checks, abort test and multi-thread pass skipped) is selected
+by `--fault` or by `-global chipsim-dma.fault-kind=K` together with a non-zero
+`-global chipsim-dma.fault-rate=N` after `--`. The arguments used are recorded in
+`summary.json` (`qemu_args`).
 
 It builds the module, repacks the initramfs with `scripts/repack_rootfs.sh` (module under
 `lib/modules/<kver>/extra/`, helper under `/root`), and boots with

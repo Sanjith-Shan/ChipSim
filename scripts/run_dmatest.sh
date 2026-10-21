@@ -3,13 +3,16 @@
 # (ladder stage 4: unmodified kernel infrastructure on the virtual platform).
 #
 #   scripts/run_dmatest.sh [normal|debug] [--out DIR] [--iterations N] [--fault KIND:RATE]
-#                          [--qemu-args "ARGS"]
+#                          [--qemu-args "ARGS"] [-- QEMU-ARG...]
 #
 #   normal   Image + chipsim-dma.ko
 #   debug    Image.debug (KASAN, DMA_API_DEBUG, lockdep) + chipsim-dma.debug.ko
 #   --fault  QEMU fault injection, e.g. desc:5 (kind desc|src|dst, percent per access): then
 #            dmatest failures are expected and must equal the driver's error count
 #   --qemu-args  extra QEMU arguments, e.g. "-trace chipsim_dma_irq -D /tmp/q.log"
+#   -- ARGS  everything after a literal -- goes to scripts/run_boot.sh as extra QEMU args,
+#            verbatim (e.g. -- -qmp unix:/tmp/q.sock,server=on,wait=off -trace 'chipsim_dma_*').
+#            -global chipsim-dma.fault-kind=K + fault-rate=N here also select fault mode.
 #
 # Steps: build the modules (driver + driver/test/chipsim-dma-abort-test, run after dmatest
 # except in --fault mode), scripts/build_driver.sh, incremental), lay out an extra rootfs dir
@@ -32,7 +35,8 @@ while [ $# -gt 0 ]; do
     --iterations) ITER=$2; shift 2 ;;
     --fault) FAULT+=(--fault "$2"); shift 2 ;;
     --qemu-args) FAULT+=(--qemu-args "$2"); shift 2 ;;
-    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    --) shift; for q in "$@"; do FAULT+=("--qemu-arg=$q"); done; break ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done

@@ -109,6 +109,7 @@ class Run:
     def __init__(self, args: argparse.Namespace):
         self.args = args
         self.problems: list[str] = []
+        self.fault = False
         self.result: dict = {"variant": args.kernel, "initrd": args.initrd, "tests": 0,
                              "failures": 0, "bytes": 0, "passes": []}
 
@@ -130,12 +131,20 @@ class Run:
         # A big log buffer as well as the guest-side drain: fault runs log a lot.
         boot = [a.run_boot, "linux", "--kernel", a.kernel, "--initrd", a.initrd,
                 "--append", "log_buf_len=8M"]
-        qemu_args = a.qemu_args.split() if a.qemu_args else []
+        qemu_args = (a.qemu_args.split() if a.qemu_args else []) + (a.qemu_arg or [])
         if a.fault:
             kind, rate = a.fault.split(":")
-            self.result["fault"] = {"kind": kind, "rate_pct": int(rate)}
             qemu_args += ["-global", f"chipsim-dma.fault-kind={kind}",
                           "-global", f"chipsim-dma.fault-rate={int(rate)}"]
+        # Fault mode, however it was asked for (--fault or raw -global args): the last
+        # setting of each property wins, as in QEMU.
+        props = dict(re.findall(r"^chipsim-dma\.(fault-kind|fault-rate)=(\S*)$",
+                                "\n".join(qemu_args), re.M))
+        kind, rate = props.get("fault-kind", "none"), props.get("fault-rate", "0")
+        self.fault = kind not in ("", "none") and rate.isdigit() and int(rate) > 0
+        if self.fault:
+            self.result["fault"] = {"kind": kind, "rate_pct": int(rate)}
+        self.result["qemu_args"] = qemu_args
         if qemu_args:
             boot += ["--", *qemu_args]
         con = Console(boot, os.path.join(a.out, "console.log"))
@@ -179,7 +188,7 @@ class Run:
         if self.tests(con):
             # Unload: exercises free_chan_resources and the remove path.
             self.must(con, "rmmod dmatest")
-            if not self.args.fault:
+            if not self.fault:
                 self.abort_test(con)
             self.must(con, f"rmmod {MODULE.replace('-', '_')}")
 
@@ -215,7 +224,7 @@ class Run:
 
         # dmatest passes.
         self.must(con, "modprobe dmatest")
-        for p in dmatest_passes(a.iterations, bool(a.fault)):
+        for p in dmatest_passes(a.iterations, self.fault):
             names = [chans[i] for i in p["chans"]]
             kv = " ".join(f"{k}={v}" for k, v in p["params"].items())
             t = time.monotonic()
@@ -226,7 +235,7 @@ class Run:
             want = len(names) * p["params"]["threads_per_chan"]
             self.check(len(new) == want, f"pass {p['name']}: {len(new)} summaries, want {want}")
             for s in new:
-                if a.fault:
+                if self.fault:
                     continue  # failures expected; reconciled with the driver's count in totals()
                 self.check(int(s["failures"]) == 0 and int(s["err"]) == 0,
                            f"pass {p['name']}: {s['thread']}: {s['failures']} failures "
@@ -298,7 +307,7 @@ class Run:
         transfers = sum(c["transfers"] for c in chs)
         errors = sum(c["errors"] for c in chs)
         self.check(len(chs) == 4, "debugfs stats incomplete")
-        if self.args.fault:
+        if self.fault:
             # Every injected bus error must fail exactly one dmatest test, be counted once by
             # the driver, and leave the channel usable for the tests that follow.
             self.check(errors > 0, "fault injection on, but the driver saw no error")
@@ -313,7 +322,7 @@ class Run:
             self.check(errors == 0, f"debugfs reports {errors} errors")
         # PERF_BYTES also counts the chunks a failed transfer copied before its error.
         perf = r["debugfs"].get("perf_bytes", -1)
-        self.check(perf >= r["bytes"] if self.args.fault else perf == r["bytes"],
+        self.check(perf >= r["bytes"] if self.fault else perf == r["bytes"],
                    f"PERF_BYTES {perf} vs driver byte count {r['bytes']}")
         self.check(all(r["irqs"].get(f"ch{i}", 0) > 0 for i in range(4)),
                    f"a channel took no interrupts: {r['irqs']}")
@@ -346,6 +355,8 @@ def main() -> int:
                     help="QEMU fault injection (desc|src|dst, percent per access): checks that "
                          "every failure is reported and the channels recover")
     ap.add_argument("--qemu-args", help="extra QEMU arguments (one string, split on spaces)")
+    ap.add_argument("--qemu-arg", action="append",
+                    help="one extra QEMU argument, passed verbatim (repeatable)")
     return Run(ap.parse_args()).run()
 
 

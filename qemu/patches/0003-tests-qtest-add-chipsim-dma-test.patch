@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sanjith-Shan <sanjith.shan24@gmail.com>
+Date: Fri, 4 Dec 2026 10:49:57 -0800
+Subject: [PATCH] tests/qtest: add chipsim-dma-test
+
+Register-level qtest for the ChipSim DMA engine on the virt machine.
+---
+ tests/qtest/meson.build | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
+index 78b3010..1fc04d0 100644
+--- a/tests/qtest/meson.build
++++ b/tests/qtest/meson.build
+@@ -275,6 +275,7 @@ qtests_aarch64 = \
+    config_all_devices.has_key('CONFIG_ARM_VIRT') ?
+    ['iommu-smmuv3-test'] : []) + \
+   qtests_cxl +                                                                                  \
++  (config_all_devices.has_key('CONFIG_CHIPSIM_DMA') ? ['chipsim-dma-test'] : []) +              \
+   ['arm-cpu-features',
+    'numa-test',
+    'boot-serial-test',

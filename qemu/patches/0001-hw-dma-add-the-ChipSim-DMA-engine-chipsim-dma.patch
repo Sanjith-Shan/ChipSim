@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sanjith-Shan <sanjith.shan24@gmail.com>
+Date: Fri, 4 Dec 2026 10:49:57 -0800
+Subject: [PATCH] hw/dma: add the ChipSim DMA engine (chipsim-dma)
+
+Build glue and trace events for a 4-channel descriptor DMA engine modelled on ChipSim docs/REGISTERS.md v1.0. The device source itself (hw/dma/chipsim_dma.c, include/hw/dma/chipsim_dma.h) is copied in by scripts/build_qemu.sh.
+---
+ hw/dma/Kconfig      |  3 +++
+ hw/dma/meson.build  |  1 +
+ hw/dma/trace-events | 13 +++++++++++++
+ 3 files changed, 17 insertions(+)
+
+diff --git a/hw/dma/Kconfig b/hw/dma/Kconfig
+index 98fbb1b..9edc277 100644
+--- a/hw/dma/Kconfig
++++ b/hw/dma/Kconfig
+@@ -4,6 +4,9 @@ config RC4030
+ config PL080
+     bool
+ 
++config CHIPSIM_DMA
++    bool
++
+ config PL330
+     bool
+ 
+diff --git a/hw/dma/meson.build b/hw/dma/meson.build
+index cc7810b..bc63481 100644
+--- a/hw/dma/meson.build
++++ b/hw/dma/meson.build
+@@ -1,6 +1,7 @@
+ system_ss.add(when: 'CONFIG_RC4030', if_true: files('rc4030.c'))
+ system_ss.add(when: 'CONFIG_PL080', if_true: files('pl080.c'))
+ system_ss.add(when: 'CONFIG_PL330', if_true: files('pl330.c'))
++system_ss.add(when: 'CONFIG_CHIPSIM_DMA', if_true: files('chipsim_dma.c'))
+ system_ss.add(when: 'CONFIG_I82374', if_true: files('i82374.c'))
+ system_ss.add(when: 'CONFIG_I8257', if_true: files('i8257.c'))
+ system_ss.add(when: 'CONFIG_XILINX_AXI', if_true: files('xilinx_axidma.c'))
+diff --git a/hw/dma/trace-events b/hw/dma/trace-events
+index 4c09790..2b4c6f0 100644
+--- a/hw/dma/trace-events
++++ b/hw/dma/trace-events
+@@ -21,6 +21,19 @@ sparc32_dma_enable_lower(void) "Lower DMA enable"
+ # i8257.c
+ i8257_unregistered_dma(int nchan, int dma_pos, int dma_len) "unregistered DMA channel used nchan=%d dma_pos=%d dma_len=%d"
+ 
++# chipsim_dma.c
++chipsim_dma_read(uint64_t offset, uint32_t val) "offset 0x%03" PRIx64 " -> 0x%08" PRIx32
++chipsim_dma_write(uint64_t offset, uint32_t val) "offset 0x%03" PRIx64 " <- 0x%08" PRIx32
++chipsim_dma_start(int ch, uint64_t head, int64_t t) "ch%d START head 0x%" PRIx64 " at %" PRId64 " ns"
++chipsim_dma_desc_fetch(int ch, uint64_t addr, uint64_t src, uint64_t dst, uint32_t len, uint32_t flags, uint64_t next, int64_t t) "ch%d desc 0x%" PRIx64 ": src 0x%" PRIx64 " dst 0x%" PRIx64 " len %" PRIu32 " flags 0x%" PRIx32 " next 0x%" PRIx64 " at %" PRId64 " ns"
++chipsim_dma_chunks(int ch, uint32_t count, uint32_t bytes_done, int64_t t) "ch%d %" PRIu32 " chunk(s) committed, bytes_done %" PRIu32 ", caught up to %" PRId64 " ns"
++chipsim_dma_desc_done(int ch, uint32_t desc_count, int64_t t) "ch%d descriptor done, desc_count %" PRIu32 " at %" PRId64 " ns"
++chipsim_dma_complete(int ch, uint32_t bytes_done, int64_t t) "ch%d chain DONE, bytes_done %" PRIu32 " at %" PRId64 " ns"
++chipsim_dma_error(int ch, uint32_t code, uint64_t desc, int64_t t) "ch%d ERROR code %" PRIu32 " at desc 0x%" PRIx64 " at %" PRId64 " ns"
++chipsim_dma_abort(int ch, int64_t t) "ch%d ABORT at %" PRId64 " ns"
++chipsim_dma_irq(int ch, int level) "ch%d irq line %d"
++chipsim_dma_reset(void) "reset"
++
+ # pl330.c
+ pl330_fault(void *ptr, uint32_t flags) "ch: %p, flags: 0x%"PRIx32
+ pl330_fault_abort(void) "abort interrupt raised"

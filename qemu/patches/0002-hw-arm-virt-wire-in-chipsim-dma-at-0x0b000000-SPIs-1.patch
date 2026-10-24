@@ -1,0 +1,193 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sanjith-Shan <sanjith.shan24@gmail.com>
+Date: Fri, 4 Dec 2026 10:49:57 -0800
+Subject: [PATCH] hw/arm/virt: wire in chipsim-dma at 0x0b000000, SPIs 12..15
+
+Adds the device to virt-11.1 (machine property chipsim-dma, default on; off for older machine types), connects one level-high SPI per channel and describes it in the FDT (compatible chipsim,dma-1.0, #dma-cells = <1>). The device is a child of the machine at /machine/chipsim-dma0.
+---
+ hw/arm/Kconfig        |  1 +
+ hw/arm/virt.c         | 73 +++++++++++++++++++++++++++++++++++++++++++
+ include/hw/arm/virt.h |  4 +++
+ 3 files changed, 78 insertions(+)
+
+diff --git a/hw/arm/Kconfig b/hw/arm/Kconfig
+index 6f5b2ad..baa7521 100644
+--- a/hw/arm/Kconfig
++++ b/hw/arm/Kconfig
+@@ -11,6 +11,7 @@ config ARM_VIRT
+     imply IOMMUFD
+     select ARM_GIC
+     select ARM_GICV5 if TCG
++    select CHIPSIM_DMA
+     select ACPI
+     select ARM_SMMUV3
+     select GPIO_KEY
+diff --git a/hw/arm/virt.c b/hw/arm/virt.c
+index 219597c..b20ac93 100644
+--- a/hw/arm/virt.c
++++ b/hw/arm/virt.c
+@@ -96,6 +96,7 @@
+ #include "hw/cxl/cxl_host.h"
+ #include "qemu/guest-random.h"
+ #include "hw/watchdog/sbsa_gwdt.h"
++#include "hw/dma/chipsim_dma.h"
+ 
+ static GlobalProperty arm_virt_compat_defaults[] = {
+     { TYPE_VIRTIO_IOMMU_PCI, "aw-bits", "48" },
+@@ -213,6 +214,7 @@ static const MemMapEntry base_memmap[] = {
+     [VIRT_ACPI_PCIHP] =         { 0x090c0000, ACPI_PCIHP_SIZE },
+     [VIRT_MMIO] =               { 0x0a000000, 0x00000200 },
+     /* ...repeating for a total of NUM_VIRTIO_TRANSPORTS, each of that size */
++    [VIRT_CHIPSIM_DMA] =        { 0x0b000000, 0x00001000 },
+     [VIRT_PLATFORM_BUS] =       { 0x0c000000, 0x02000000 },
+     [VIRT_SECURE_MEM] =         { 0x0e000000, 0x01000000 },
+     [VIRT_GWDT_REFRESH] =       { 0x0f000000, 0x00001000 },
+@@ -268,6 +270,7 @@ static const int a15irqmap[] = {
+     [VIRT_UART1] = 8,
+     [VIRT_ACPI_GED] = 9,
+     [VIRT_GWDT_WS0] = 10,
++    [VIRT_CHIPSIM_DMA] = 12, /* ...to 15, one per channel */
+     [VIRT_MMIO] = 16, /* ...to 16 + NUM_VIRTIO_TRANSPORTS - 1 */
+     [VIRT_GIC_V2M] = 48, /* ...to 48 + NUM_GICV2M_SPIS - 1 */
+     [VIRT_SMMU] = 74,    /* ...to 74 + NUM_SMMU_IRQS - 1 */
+@@ -1576,6 +1579,48 @@ static void create_rtc(const VirtMachineState *vms)
+     g_free(nodename);
+ }
+ 
++/*
++ * ChipSim DMA engine (ChipSim docs/REGISTERS.md section 8): one 4 KiB
++ * register window and one level-high SPI per channel, mastering the system
++ * address space.
++ */
++static void create_chipsim_dma(VirtMachineState *vms, MemoryRegion *sysmem)
++{
++    hwaddr base = vms->memmap[VIRT_CHIPSIM_DMA].base;
++    hwaddr size = vms->memmap[VIRT_CHIPSIM_DMA].size;
++    int irq = vms->irqmap[VIRT_CHIPSIM_DMA];
++    MachineState *ms = MACHINE(vms);
++    DeviceState *dev = qdev_new(TYPE_CHIPSIM_DMA);
++    uint32_t *irqs = g_new(uint32_t, CSDMA_NUM_CH * 3);
++    char *nodename;
++
++    /* A fixed QOM path, so test harnesses can find the device */
++    object_property_add_child(OBJECT(vms), "chipsim-dma0", OBJECT(dev));
++    object_property_set_link(OBJECT(dev), "downstream", OBJECT(sysmem),
++                             &error_abort);
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, base);
++
++    for (int n = 0; n < CSDMA_NUM_CH; n++) {
++        sysbus_connect_irq(SYS_BUS_DEVICE(dev), n,
++                           qdev_get_gpio_in(vms->gic, irq + n));
++        irqs[n * 3] = cpu_to_be32(gic_fdt_irq_type_spi(vms));
++        irqs[n * 3 + 1] = cpu_to_be32(irq + n);
++        irqs[n * 3 + 2] = cpu_to_be32(GIC_FDT_IRQ_FLAGS_LEVEL_HI);
++    }
++
++    nodename = g_strdup_printf("/dma@%" PRIx64, base);
++    qemu_fdt_add_subnode(ms->fdt, nodename);
++    qemu_fdt_setprop_string(ms->fdt, nodename, "compatible",
++                            CSDMA_COMPATIBLE);
++    qemu_fdt_setprop_sized_cells(ms->fdt, nodename, "reg", 2, base, 2, size);
++    qemu_fdt_setprop(ms->fdt, nodename, "interrupts", irqs,
++                     CSDMA_NUM_CH * 3 * sizeof(uint32_t));
++    qemu_fdt_setprop_cell(ms->fdt, nodename, "#dma-cells", 1);
++    g_free(irqs);
++    g_free(nodename);
++}
++
+ static DeviceState *gpio_key_dev;
+ static void virt_powerdown_req(Notifier *n, void *opaque)
+ {
+@@ -3208,6 +3253,10 @@ static void machvirt_init(MachineState *machine)
+ 
+     create_rtc(vms);
+ 
++    if (vms->chipsim_dma) {
++        create_chipsim_dma(vms, sysmem);
++    }
++
+     create_pcie(vms);
+     create_cxl_host_reg_region(vms);
+ 
+@@ -3446,6 +3495,20 @@ static void virt_set_msi(Object *obj, const char *value, Error **errp)
+     }
+ }
+ 
++static bool virt_get_chipsim_dma(Object *obj, Error **errp)
++{
++    VirtMachineState *vms = VIRT_MACHINE(obj);
++
++    return vms->chipsim_dma;
++}
++
++static void virt_set_chipsim_dma(Object *obj, bool value, Error **errp)
++{
++    VirtMachineState *vms = VIRT_MACHINE(obj);
++
++    vms->chipsim_dma = value;
++}
++
+ static bool virt_get_its(Object *obj, Error **errp)
+ {
+     VirtMachineState *vms = VIRT_MACHINE(obj);
+@@ -4306,6 +4369,12 @@ static void virt_machine_class_init(ObjectClass *oc, const void *data)
+                                           "guest CPU which implements the ARM "
+                                           "Memory Tagging Extension");
+ 
++    object_class_property_add_bool(oc, "chipsim-dma", virt_get_chipsim_dma,
++                                   virt_set_chipsim_dma);
++    object_class_property_set_description(oc, "chipsim-dma",
++                                          "Set on/off to enable/disable the "
++                                          "ChipSim DMA engine");
++
+     object_class_property_add_bool(oc, "its", virt_get_its,
+                                    virt_set_its);
+     object_class_property_set_description(oc, "its",
+@@ -4369,6 +4438,9 @@ static void virt_instance_init(Object *obj)
+     vms->highmem_compact = !vmc->no_highmem_compact;
+     vms->gic_version = VIRT_GIC_VERSION_NOSEL;
+ 
++    /* The ChipSim DMA engine is present by default from virt-11.1 on */
++    vms->chipsim_dma = !vmc->no_chipsim_dma;
++
+     vms->highmem_ecam = true;
+     vms->highmem_mmio = true;
+     vms->highmem_redists = true;
+@@ -4453,6 +4525,7 @@ static void virt_machine_11_0_options(MachineClass *mc)
+     virt_machine_11_1_options(mc);
+     compat_props_add(mc->compat_props, hw_compat_11_0, hw_compat_11_0_len);
+     vmc->hvf_no_kernel_irqchip_default = true;
++    vmc->no_chipsim_dma = true;
+ }
+ DEFINE_VIRT_MACHINE(11, 0)
+ 
+diff --git a/include/hw/arm/virt.h b/include/hw/arm/virt.h
+index 22e66d1..6010f3c 100644
+--- a/include/hw/arm/virt.h
++++ b/include/hw/arm/virt.h
+@@ -100,6 +100,7 @@ enum {
+     VIRT_GWDT_WS0,
+     VIRT_GWDT_REFRESH,
+     VIRT_GWDT_CONTROL,
++    VIRT_CHIPSIM_DMA,
+     VIRT_LOWMEMMAP_LAST,
+ };
+ 
+@@ -157,6 +158,8 @@ struct VirtMachineClass {
+     bool no_nested_smmu;
+     /* HVF specific: support for kernel-irqchip=on introduced in QEMU 11.1 */
+     bool hvf_no_kernel_irqchip_default;
++    /* Machines < 11.1 have no ChipSim DMA engine */
++    bool no_chipsim_dma;
+ };
+ 
+ struct VirtMachineState {
+@@ -177,6 +180,7 @@ struct VirtMachineState {
+     bool ras;
+     bool mte;
+     bool dtb_randomness;
++    bool chipsim_dma;
+     bool second_ns_uart_present;
+     OnOffAuto acpi;
+     VirtGICType gic_version;

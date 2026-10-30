@@ -187,6 +187,7 @@ class Channel:
     rem: int = 0
     chunk_n: int = 0
     chunk_data: bytes = b""
+    chunk_tainted: bool = False  # the chunk read bytes that an abort/reset left undefined
 
     def status(self) -> int:
         return int(self.busy) | int(self.done) << 1 | int(self.error) << 2 | self.err_code << 8
@@ -365,6 +366,7 @@ class SpecModel:
             if not Memory.bus_ok(c.s, c.chunk_n):
                 return self._fail(c, Err.SRC_BUSERR, t)
             c.chunk_data = self.mem.read(c.s, c.chunk_n)
+            c.chunk_tainted = bool(self.undefined_overlap(c.s, c.chunk_n))
             c.phase, c.event_t = Phase.WRITE, t + (self.lat_wr + beats(c.chunk_n)) * CLK_NS
         elif c.phase is Phase.WRITE:
             if not Memory.bus_ok(c.d, c.chunk_n):
@@ -377,6 +379,8 @@ class SpecModel:
         n = c.chunk_n
         self.mem.write(c.d, c.chunk_data)
         self._mark_defined(c.d, c.d + n)
+        if c.chunk_tainted:  # copying undefined bytes gives undefined bytes
+            self.undefined.append((c.d, c.d + n))
         c.bytes_done = (c.bytes_done + n) & M32
         self.perf_bytes = (self.perf_bytes + n) & M64
         c.s, c.d, c.rem = c.s + n, c.d + n, c.rem - n

@@ -92,7 +92,60 @@ and `--param` precedence). The model and vectors follow the clarified text.
    Fix: at most one busy-time write per time step (generator steps 10 ns otherwise), with a
    test over directed and random vectors. Layer: review while tightening the rtl tolerance.
 
+10. **One-write-per-instant rule ignored the leftover drain.** Caught by the random cross-check
+    (seed 7, 2000 vectors): 5 vectors diverged on rtl only, 20-60 ns late (`rand_single_s7_00750`,
+    `_01561`, `rand_leftover_s7_00245`, `_00917`, `_01053`; RTL owner's triage, docs/bugs/rtl.md
+    item 11). Root cause: the rule counted the engine as idle once no channel was BUSY, but the
+    CONTRACT time model counts a leftover burst draining after ABORT/SOFT_RESET as active, and
+    the START that makes the engine active is that instant's first write. Shrunk repro:
+    `W 0x180 0x413` / `W 0xc 0x1` / `W 0x10 0xdc01dd27` / `R 0x10` (R at 20 ns on rtl, 0 on
+    spec-py). Fix: one shared rule `vectors/timing_class.py:active_write_runs` (BUSY or leftover
+    window open, a write counts if the engine is active before or after it), used by the
+    generator, enforced by the compiler for every non-contended vector that rtl runs, and by the
+    shrinker's validity check; regression test with the shrunk repro. The `leftover` profile now
+    restarts with ABORT+START in one write (one active write, always inside the window).
+11. **Contended vectors started channels with several writes at one instant.** Caught by the
+    same run's contended timing report (sc-at vs rtl, report-only): max 540 ns. Spacing the
+    extra writes by 10 ns took the two worst vectors from 540 to 30 ns and 390 to 70 ns: the
+    RTL pays a cycle per write, which shifts its later STARTs and changes arbitration. Fix: the
+    contended profile follows the one-write rule too, so its report measures arbitration only.
+    What remains is the sc-at/rtl tie-break difference below.
+
+12. **Undefined bytes were not propagated through later copies.** Caught by the random
+    cross-check (seed 7 and 11, after fix 10): 2 + 3 `leftover` vectors had rtl-only MR
+    mismatches. Root cause: the ABORT+START hit an overlapping descriptor (dst = src + 8), so the
+    aborted chunk's undefined destination bytes (4.3) were part of that descriptor's own source;
+    the restart copied them forward, and the spec model marked the copy as defined. Fix: a chunk
+    that reads undefined bytes writes undefined bytes (`SpecModel.chunk_tainted`), so the
+    generator no longer reads them back; regression test
+    `test_copying_undefined_bytes_yields_undefined_bytes`.
+
 ## Observations for other areas (not bugs in this area)
+
+- **sc-at and rtl break a same-cycle bus tie differently (contention, spec 5.2).** With the
+  multi-write effect removed, 47 of 500 seed-7 contended vectors still differ by more than
+  50 ns between sc-at and rtl. They shrink to this repro (no multi-write instants):
+  ```
+  MF 0x40010000 0x20 0x7
+  MW 0x40000000 <desc: src 0x40010000, dst 0x40020000, len 32, LAST>
+  W 0x14 0x30003         # IRQ_MASK DONE/ERR for ch0, ch1
+  W 0x108 0x40000000     # CH0 head
+  W 0x148 0x80000000     # CH1 head in the fault window
+  W 0x100 0x403          # CH0 START at 0
+  ADV 80
+  W 0x140 0x403          # CH1 START at 80
+  WAIT 0x2 1000
+  WAIT 0x1 1000
+  R 0x20                 # PERF_CYCLES_LO
+  END
+  ```
+  At 80 ns channel 0's decode ends and its first chunk read requests the bus in the same cycle
+  as channel 1's first fetch. Per-channel irq rise times: rtl ch1 140 ns, ch0 260 ns
+  (PERF_CYCLES 32); sc-at ch1 200 ns, ch0 260 ns (PERF_CYCLES 38). rtl grants channel 1 first,
+  sc-at channel 0. Starting channel 1 at 50-70 or 90-120 ns gives identical results. Spec 5.2
+  says only "round-robin, starting from channel 0 after reset". It does not say whether the
+  pointer moves past the last granted channel, or how a request that appears on the grant cycle
+  is ordered. That is a spec ambiguity, so the spec should settle it before either model changes.
 
 - **sc-at vs rtl disagree on leftover-burst delays.** On the 15 `leftover` vectors of
   `python -m vectors.gen --seed 1 --count 120` (results/crosscheck/v3-random), sc-at starts the

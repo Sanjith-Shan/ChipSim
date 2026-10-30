@@ -176,3 +176,19 @@ def test_start_gating_is_the_only_directed_leftover_vector(directed_vecs: Path) 
     assert list(found) == ["s2_2_start_gating"]
     ops = load(directed_vecs / "s2_2_start_gating.vec")
     assert [ops[i].args[0] for i in found["s2_2_start_gating"].timing_dependent] == [0x020]
+
+
+def test_copying_undefined_bytes_yields_undefined_bytes() -> None:
+    """Random cross-check, seed 7: an ABORT+START restart re-ran an overlapping descriptor
+    whose source held the aborted chunk's undefined bytes; its output is undefined too."""
+    m = SpecModel()
+    src = 0x40010000
+    m.mem_write(0x40000000, Descriptor(src, src + 8, 1024, F_LAST, 0).pack())
+    m.write_reg(0x108, 0x40000000)
+    m.write_reg(0x100, 0x403)
+    m.advance(300)                       # chunk 1 (src..+128 -> src+8..+136) in its write burst
+    m.write_reg(0x100, 0x407)            # ABORT+START: restart the same chain
+    assert m.undefined == [(src + 8, src + 136)]
+    m.advance(10_000)
+    assert m.read_reg(0x104) == 0x2
+    assert m.undefined_overlap(src + 8, 1024)  # the restart copied undefined bytes forward

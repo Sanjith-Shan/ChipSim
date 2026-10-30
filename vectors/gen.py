@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from vectors.execute import Executor
-from vectors.timing_class import classify
+from vectors.timing_class import classify, engine_active
 from vectors.specmodel import (CH_BASE, CH_CTRL, CH_CUR_DESC_HI, CH_CUR_DESC_LO, CH_DESC_COUNT,
                                CH_DESC_HI, CH_DESC_LO, CH_BYTES_DONE, CH_STATUS, CH_STRIDE,
                                CLK_NS, F_IRQ, F_LAST, IRQ_VALID, NUM_CH, PAGE, RAM_BASE, RAM_SIZE,
@@ -156,10 +156,11 @@ class VectorBuilder:
 
     def write(self, off: int, val: int, comment: str = "") -> None:
         self.model.read_reg(0)  # bring the model up to `now`
-        if self.model.busy_mask() and self.busy_write_pending and self.profile != "contended":
-            # A model with a register bus (the RTL) pays one cycle per write issued while a
-            # channel is busy. One such write per time step keeps every record within one
-            # cycle of reference timing, which is what the cross-check tolerance assumes.
+        if engine_active(self.model) and self.busy_write_pending:
+            # A model with a register bus (the RTL) pays one cycle per write issued while the
+            # engine is active: a channel BUSY or a leftover burst still draining (CONTRACT.md
+            # time model). One such write per time step keeps every record within one cycle
+            # of reference timing, which is what the cross-check tolerance assumes.
             self.advance(CLK_NS)
         if off == REG_IRQ_STATUS:
             if any(t == self.now for t in self.model.irq_set_t.values()):
@@ -167,9 +168,9 @@ class VectorBuilder:
                 # off that race so models with register-access latency agree (directed
                 # vectors cover the race itself).
                 self.advance(CLK_NS)
-        busy = bool(self.model.busy_mask())
+        active = engine_active(self.model)
         self.emit(W(off, val, comment))
-        self.busy_write_pending = busy
+        self.busy_write_pending = self.busy_write_pending or active or engine_active(self.model)
 
     def read(self, off: int, timing_dependent: bool = False) -> None:
         if timing_dependent:
@@ -435,8 +436,9 @@ class VectorBuilder:
                 if not self.model.ch[ch].busy:
                     break
                 if self.model.irq_mask & (irq_done(ch) | irq_err(ch)):
-                    if self.model.lines() >> ch & 1:  # high from a DESC bit: clear it first
-                        self.write(REG_IRQ_STATUS, irq_desc(ch))
+                    if self.model.lines() >> ch & 1:
+                        # still busy, so a pending bit is a DESC, or the ERR of an ABORT+START
+                        self.write(REG_IRQ_STATUS, irq_all(ch))
                     self.emit(WAIT(1 << ch, timeout))
                     self.busy_write_pending = False
                 else:
@@ -444,24 +446,20 @@ class VectorBuilder:
                     self.advance(max(0, end - self.now) + CLK_NS * self.rng.randint(0, 10))
             assert not self.model.ch[ch].busy, "generator failed to drain a channel"
 
-    def single_episode(self, force_cut: bool = False) -> None:
-        """One channel, start to idle. `force_cut` ends it with a mid-flight ABORT or
-        SOFT_RESET (the leftover profile uses it to open a leftover-burst window)."""
+    def single_episode(self, force_restart: bool = False) -> None:
+        """One channel, start to idle. `force_restart` makes its one mid-flight action an
+        ABORT+START in a single write (the leftover profile: a restart inside the window)."""
         rng, k = self.rng, self.k
         ch = rng.randrange(NUM_CH)
-        self.write(REG_IRQ_STATUS, irq_all(ch))  # start each episode with a clean line
-        if rng.random() < 0.5:
-            self.write(REG_IRQ_MASK, self.mask_value([ch]))
-        restart_in_window = False
         if self.model.leftover_window_open():
-            if self.profile == "leftover" or rng.random() < k.leftover_restart_prob:
-                # START while a cut-off burst still holds the bus: rtl/sc-at start late (5.2).
-                # Only WAIT-driven, timing-independent observation from here on.
-                restart_in_window = True
-                self.write(REG_IRQ_MASK, irq_done(ch) | irq_err(ch),
-                           "restart inside a leftover-burst window (spec 5.2)")
-            else:
-                self.advance(self.model.leftover_until - self.now)  # let the burst drain
+            # never START while a cut-off burst still holds the bus (5.2): rtl/sc-at would
+            # start late. The leftover profile does it on purpose, in one write (below).
+            self.advance(self.model.leftover_until - self.now)
+        self.write(REG_IRQ_STATUS, irq_all(ch))  # start each episode with a clean line
+        if force_restart:
+            self.write(REG_IRQ_MASK, irq_done(ch) | irq_err(ch))  # WAIT-driven from the restart
+        elif rng.random() < 0.5:
+            self.write(REG_IRQ_MASK, self.mask_value([ch]))
         chain = self.build_chain()
         ctrl = self.program(ch, chain)
         if rng.random() < k.ignored_write_prob:
@@ -472,12 +470,12 @@ class VectorBuilder:
         _, end = self.future_events(ch)
         ended = False
         actions = {"read": 5.0, "ignored": k.ignored_write_prob * 10, "burst": k.burst_change_prob * 10,
-                   "abort": k.abort_prob * 10, "reset": k.soft_reset_prob * 10}
-        if force_cut:
-            actions = {"abort": 3.0, "reset": 1.0}
-        rounds = 0 if restart_in_window else (1 if force_cut else rng.randint(0, 3))
-        for _ in range(rounds):  # mid-flight actions, in time order
-            if not self.model.ch[ch].busy or (not force_cut and rng.random() > k.midflight_prob):
+                   "abort": k.abort_prob * 10, "reset": k.soft_reset_prob * 10,
+                   "abort_restart": k.leftover_restart_prob * 10}
+        if force_restart:
+            actions = {"abort_restart": 1.0}
+        for _ in range(1 if force_restart else rng.randint(0, 3)):  # mid-flight, in time order
+            if not self.model.ch[ch].busy or (not force_restart and rng.random() > k.midflight_prob):
                 break
             t = self.safe_time(ch, self.now + CLK_NS, end)
             if t is None:
@@ -497,6 +495,13 @@ class VectorBuilder:
             elif action == "abort":
                 self.write(reg(ch, CH_CTRL), ctrl | 4, f"ABORT in {self.model.ch[ch].phase.value}")
                 ended = True
+                break
+            elif action == "abort_restart" and self.model.irq_mask & (irq_done(ch) | irq_err(ch)):
+                # ABORT+START in one write: the restart lands inside the leftover window of the
+                # aborted burst (5.2), so rtl/sc-at start it late. One register write, and only
+                # WAIT-driven observation afterwards (the vector becomes timing class leftover).
+                self.write(reg(ch, CH_CTRL), ctrl | 4 | 2,
+                           f"ABORT+START in {self.model.ch[ch].phase.value}")
                 break
             elif action == "reset":
                 self.write(REG_SOFT_RESET, 1, "SOFT_RESET mid-transfer")
@@ -537,6 +542,7 @@ class VectorBuilder:
         timeout = 4 * total + 100_000
         for ch in chans:  # always WAIT, never ADV: the end time depends on the model's bus
             self.emit(WAIT(1 << ch, timeout))
+            self.busy_write_pending = False
         assert not self.model.busy_mask()
         for ch in chans:
             self.read_final(ch, chains[ch], timing_dependent_cycles=True)
@@ -548,12 +554,11 @@ class VectorBuilder:
     def build(self) -> list[Op]:
         lo, hi = self.k.episodes
         if self.profile == "leftover":
-            # cut a transfer off mid-burst, restart inside the leftover window, then go on
+            # ABORT+START mid-burst (a restart inside the leftover window), then go on
             for _ in range(8):
-                self.single_episode(force_cut=True)
-                if self.model.leftover_window_open():
+                self.single_episode(force_restart=True)
+                if classify(self.ops + [END()]).leftover_restarts:
                     break
-            self.single_episode()
             lo, hi = 0, 1
         for _ in range(self.rng.randint(lo, hi)):
             if self.profile == "contended":

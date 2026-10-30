@@ -28,6 +28,7 @@ from harness.crosscheck.models import Tolerances
 from harness.crosscheck.run import run_model
 from vectors.execute import Executor, resolve_params
 from vectors.expectations import spec_check
+from vectors.timing_class import active_write_runs
 from vectors import regs
 from vectors.specmodel import Descriptor, SpecModel
 from vectors.vecfile import END, Op, format_ops, load
@@ -46,7 +47,9 @@ def valid(ops: list[Op]) -> bool:
         if op.kind == "P" and seen_other:
             return False
         seen_other |= op.kind != "P"
-    if spec_check(ops):
+    if spec_check(ops) or active_write_runs(ops):
+        # also no second register write in one time step while the engine is active: such
+        # a repro would only show the RTL's register-access cost (CONTRACT time model)
         return False
     params = resolve_params(ops)
     model = SpecModel(lat_rd=params["lat_rd"], lat_wr=params["lat_wr"])

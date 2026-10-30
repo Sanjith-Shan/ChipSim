@@ -60,9 +60,12 @@ R values, MR hashes, WAIT timeout and lines, per-channel irq level sequences. Ti
 irq): exact between spec-py/qemu/sc-lt/sc-at; **10 ns (one bus cycle) for any pair with rtl**.
 Why one cycle: the RTL runner (CONTRACT.md) does ops issued while idle for free and reads in
 zero time while busy, but each register write issued while a channel is busy costs one cycle,
-paid back at the next ADV/WAIT. Vectors issue at most one such write per time step (generator
-rule, checked by `vectors/tests/test_gen.py` for directed and random vectors), so no record can
-be more than one cycle off. Measured (`tools/wsl 'python3 -m harness.crosscheck --models
+paid back at the next ADV/WAIT. Vectors issue at most one such write per time step while the
+engine is active, where active means a channel BUSY or a leftover burst draining, and the START
+that activates it counts as that step's first write. `vectors/timing_class.py:active_write_runs`
+implements the rule; the generator follows it in every profile, the compiler rejects
+non-contended vectors that break it (unless they exclude rtl), and the shrinker keeps repros
+inside it. So no record can be more than one cycle off. Measured (`tools/wsl 'python3 -m harness.crosscheck --models
 spec-py,sc-lt,sc-at,rtl --vectors vectors/directed -j 3 --out results/crosscheck/v2'`): max
 |dt| vs rtl = 10 ns on 500 timed records; 0 ns on 120 random vectors (seed 1). Override with
 `--tol a:b=ns` or `--tol rtl=ns`. PERF_CYCLES gets the same tolerance in cycles.

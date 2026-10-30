@@ -101,32 +101,29 @@ def test_leftover_profile_restarts_inside_the_window() -> None:
     assert hits >= 8
 
 
-def _max_busy_writes_per_step(ops: list) -> int:
-    from vectors.execute import resolve_params
-    params = resolve_params(ops)
-    m = SpecModel(lat_rd=params["lat_rd"], lat_wr=params["lat_wr"])
-    ex = Executor(m)
-    run = worst = 0
-    for op in ops:
-        m.read_reg(0)
-        if op.kind in ("ADV", "WAIT"):
-            run = 0
-        elif op.kind == "W" and m.busy_mask():
-            run += 1
-            worst = max(worst, run)
-        ex.step(op)
-    return worst
+def test_rtl_shrunk_repro_is_flagged() -> None:
+    """docs/bugs/rtl.md item 11: START, SOFT_RESET while busy, then a W1C while the leftover
+    burst drains, all at t=0: the RTL lands the W1C 20 ns late."""
+    from vectors.timing_class import active_write_runs
+    from vectors.vecfile import END, R, W
+    ops = [W(0x180, 0x413), W(0x00C, 0x1), W(0x010, 0xDC01DD27), R(0x010), END()]
+    assert active_write_runs(ops) == [(1, 2), (2, 3)]
 
 
-def test_at_most_one_register_write_per_time_step_while_busy(directed_vecs: Path) -> None:
-    """The rtl tolerance (one bus cycle) relies on it: the RTL pays a cycle per write issued
-    while a channel is busy. Contended and leftover vectors do not compare rtl times."""
+@pytest.mark.parametrize("profile", ["single", "leftover", "contended"])
+def test_one_active_register_write_per_time_step(profile: str, directed_vecs: Path) -> None:
+    """The rtl tolerance (one bus cycle) relies on it: the RTL pays a cycle per extra write
+    issued while the engine is active (a channel BUSY or a leftover burst draining)."""
     import json
+    from vectors.timing_class import active_write_runs
     from vectors.vecfile import load
-    for f in sorted(directed_vecs.glob("*.vec")):
-        side = json.loads(f.with_name(f.stem + ".expect.json").read_text())
-        if side["profile"] == "single" and not side.get("leftover_restarts"):
-            assert _max_busy_writes_per_step(load(f)) <= 1, f.stem
-    for i in range(40):
-        _, ops, _ = gen.generate_one(8, i, "single", gen.Knobs())
-        assert _max_busy_writes_per_step(ops) <= 1, i
+    if profile == "single":
+        for f in sorted(directed_vecs.glob("*.vec")):
+            side = json.loads(f.with_name(f.stem + ".expect.json").read_text())
+            if side["profile"] != "contended" and "rtl" not in side.get("models_exclude", []):
+                assert active_write_runs(load(f)) == [], f.stem
+    knobs = gen.Knobs()
+    knobs.abort_prob = knobs.soft_reset_prob = 0.4
+    for i in range(60):
+        _, ops, _ = gen.generate_one(7, i, profile, knobs)
+        assert active_write_runs(ops) == [], (profile, i)

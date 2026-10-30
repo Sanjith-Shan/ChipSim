@@ -40,7 +40,7 @@ import yaml
 
 from vectors import regs
 from vectors.expectations import spec_check
-from vectors.timing_class import classify
+from vectors.timing_class import active_write_runs, classify
 from vectors.specmodel import RAM_BASE, RAM_SIZE, Descriptor, F_IRQ, F_LAST
 from vectors.vecfile import (ADV, END, MF, MR, MW, PARAM_NAMES, Op, P, R, W, WAIT, fnv1a64,
                              format_ops, xorshift_bytes)
@@ -387,6 +387,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             failures += 1
             continue
         problems = spec_check(comp.ops, comp.sidecar() if args.check else None)
+        if comp.meta["profile"] != "contended" and "rtl" not in comp.meta.get("models_exclude", []):
+            problems += [f"op {i} ({comp.ops[i].format()}): write #{n} at one instant while the "
+                         f"engine is active (BUSY or a leftover burst draining); models with a "
+                         f"register bus land it {10 * (n - 1)} ns late. Put an advance before it"
+                         for i, n in active_write_runs(comp.ops)]
         if problems:
             failures += 1
             print(f"ERROR {path}:\n  " + "\n  ".join(problems), file=sys.stderr)

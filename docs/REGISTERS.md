@@ -239,8 +239,12 @@ When failures are detected:
 ### 5.2 Contention (several channels busy)
 
 All channels share one bus master port. A burst holds the bus from request to last beat, and
-bursts from different channels never overlap. Arbitration is round-robin, starting from
-channel 0 after reset. Decode time (`T_DEC`) does not need the bus.
+bursts from different channels never overlap. Arbitration is round-robin: a pointer names the
+channel with the highest priority, and priority falls in increasing channel order from there,
+wrapping at 3. The pointer is 0 after reset. After a grant to channel `g` it moves to
+`(g + 1) mod 4`. All requests raised in the same cycle compete together, including the first
+fetch of a `START` accepted in that cycle, so the order in which they were raised within the
+cycle does not matter. Decode time (`T_DEC`) does not need the bus.
 
 **Leftover bursts.** A burst cannot be recalled once it is on the bus. When a channel is
 aborted, or the block is soft reset, a burst already in flight still holds the bus until its
@@ -315,3 +319,6 @@ model must follow this spec exactly. Injection is never used in the cross-check.
 - 1.0, clarification (2026-12-04), found by the cross-check (RTL vs the reference-timing
   models on `s2_2_start_gating`): a leftover burst after abort or reset delays the next
   bus user (5.2).
+- 1.0, clarification (2026-12-04), found by the random cross-check (sc-at vs RTL on contended
+  vectors): the round-robin pointer rule and same-cycle requests are now spelled out (5.2).
+  The text only said "round-robin, starting from channel 0".

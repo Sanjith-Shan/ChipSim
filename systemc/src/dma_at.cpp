@@ -46,6 +46,7 @@ void DmaAt::reset_style() {
 
 bool DmaAt::acquire_port(unsigned ch) {
     wants_port_[ch] = true;
+    preempt_same_instant_grant(ch);
     arbitrate_ev_.notify(SC_ZERO_TIME);
     while (port_owner_ != static_cast<int>(ch)) {
         if (stale(ch)) {
@@ -55,13 +56,37 @@ bool DmaAt::acquire_port(unsigned ch) {
         wait(wake(ch));
     }
     if (stale(ch)) {  // granted, but abandoned before the thread ran
-        release_port();
+        release_port(ch);
         return false;
     }
     return true;
 }
 
-void DmaAt::release_port() {
+// 5.2: all requests raised in the same cycle compete together, including the first fetch
+// of a START written in that cycle. Arbitration waits for the instant to settle, but a
+// register write at instant T is applied after the hardware's own activity at T (4.4), so
+// a grant made at T can predate a request that a START at T raises. Such a grant has not
+// used a single bus cycle; if the late request has priority under the pointer the grant
+// was made with, the grant is taken back and arbitration runs again with both requests.
+void DmaAt::preempt_same_instant_grant(unsigned ch) {
+    if (port_owner_ < 0 || port_granted_at_ != sc_time_stamp())
+        return;
+    const auto rank = [this](unsigned c) {
+        return (c + CSDMA_NUM_CH - rr_at_grant_) % CSDMA_NUM_CH;
+    };
+    const unsigned owner = static_cast<unsigned>(port_owner_);
+    if (rank(ch) >= rank(owner))
+        return;
+    preempted_[owner] = true;  // its thread withdraws the burst and asks again
+    wants_port_[owner] = true;
+    port_owner_ = -1;
+    rr_next_ = rr_at_grant_;
+    wake(owner).notify();
+}
+
+void DmaAt::release_port(unsigned ch) {
+    if (port_owner_ != static_cast<int>(ch))
+        return;  // taken back meanwhile (preempt_same_instant_grant)
     port_owner_ = -1;
     arbitrate_ev_.notify(SC_ZERO_TIME);
 }
@@ -82,6 +107,9 @@ void DmaAt::arbitrate() {
             continue;
         wants_port_[ch] = false;
         port_owner_ = static_cast<int>(ch);
+        port_granted_at_ = sc_time_stamp();
+        rr_at_grant_ = rr_next_;
+        preempted_[ch] = false;
         rr_next_ = (ch + 1) % CSDMA_NUM_CH;
         wake(ch).notify();
         return;
@@ -92,61 +120,69 @@ void DmaAt::arbitrate() {
 
 DmaEngine::BusResult DmaAt::burst(unsigned ch, tlm::tlm_command cmd, std::uint64_t addr,
                                   unsigned char* buf, unsigned len) {
-    if (!acquire_port(ch))
-        return BusResult::stale;
+    for (;;) {
+        if (!acquire_port(ch))
+            return BusResult::stale;
 
-    tlm_generic_payload& trans = *pool_.allocate();
-    trans.acquire();
-    trans.set_command(cmd);
-    trans.set_address(addr);
-    trans.set_data_ptr(buf);
-    trans.set_data_length(len);
-    trans.set_streaming_width(len);
-    trans.set_byte_enable_ptr(nullptr);
-    trans.set_dmi_allowed(false);
-    trans.set_response_status(tlm::TLM_INCOMPLETE_RESPONSE);
-    in_flight_ = &trans;
-    responded_ = false;
-    granted_ = sc_time_stamp();
+        tlm_generic_payload& trans = *pool_.allocate();
+        trans.acquire();
+        trans.set_command(cmd);
+        trans.set_address(addr);
+        trans.set_data_ptr(buf);
+        trans.set_data_length(len);
+        trans.set_streaming_width(len);
+        trans.set_byte_enable_ptr(nullptr);
+        trans.set_dmi_allowed(false);
+        trans.set_response_status(tlm::TLM_INCOMPLETE_RESPONSE);
+        in_flight_ = &trans;
+        responded_ = false;
+        granted_ = sc_time_stamp();
 
-    tlm_phase phase = tlm::BEGIN_REQ;
-    sc_time delay = SC_ZERO_TIME;
-    const tlm_sync_enum status = master->nb_transport_fw(trans, phase, delay);
-    if (status != tlm::TLM_ACCEPTED)
-        granted_ += delay;  // accepted in the call (END_REQ, BEGIN_RESP or COMPLETED)
-    if (status == tlm::TLM_COMPLETED) {
-        // Target finished in the call: the transaction is over after `delay`.
-        responded_ = true;
-        sleep_until(ch, sc_time_stamp() + delay);
-    } else if (status == tlm::TLM_UPDATED && phase == tlm::BEGIN_RESP) {
-        trans.acquire();  // released by peq_cb, as for the backward path
-        peq_.notify(trans, phase, delay);  // early response; END_REQ implied
+        tlm_phase phase = tlm::BEGIN_REQ;
+        sc_time delay = SC_ZERO_TIME;
+        const tlm_sync_enum status = master->nb_transport_fw(trans, phase, delay);
+        if (status != tlm::TLM_ACCEPTED)
+            granted_ += delay;  // accepted in the call (END_REQ, BEGIN_RESP or COMPLETED)
+        if (status == tlm::TLM_COMPLETED) {
+            // Target finished in the call: the transaction is over after `delay`.
+            responded_ = true;
+            sleep_until(ch, sc_time_stamp() + delay);
+        } else if (status == tlm::TLM_UPDATED && phase == tlm::BEGIN_RESP) {
+            trans.acquire();  // released by peq_cb, as for the backward path
+            peq_.notify(trans, phase, delay);  // early response; END_REQ implied
+        }
+        // TLM_ACCEPTED, or TLM_UPDATED with END_REQ: the response comes on the backward path.
+
+        while (!responded_ && !stale(ch) && !preempted_[ch])
+            wait(wake(ch));
+
+        const bool cancelled = !responded_;
+        if (cancelled) {
+            // ABORT or SOFT_RESET while the burst is in flight, or the grant was taken back
+            // at its own instant: withdraw it. Its data never reaches the target; if it
+            // already holds the bus it keeps it until its last beat (5.2 "Leftover
+            // bursts"), so the next request on the port queues behind it. A burst granted
+            // at this instant has not used the bus and is simply dropped.
+            phase = CANCEL_REQ;
+            delay = SC_ZERO_TIME;
+            master->nb_transport_fw(trans, phase, delay);
+        }
+        if (in_flight_ == &trans)
+            in_flight_ = nullptr;
+        const bool ok = trans.is_response_ok();
+        trans.release();
+        if (cancelled && preempted_[ch] && !stale(ch)) {
+            preempted_[ch] = false;  // the port already went to the winner: ask again
+            continue;
+        }
+        release_port(ch);
+        if (observer_)
+            observer_({ch, cmd == tlm::TLM_WRITE_COMMAND, addr, len, granted_, sc_time_stamp(),
+                       cancelled});
+        if (stale(ch))
+            return BusResult::stale;
+        return ok ? BusResult::ok : BusResult::error;
     }
-    // TLM_ACCEPTED, or TLM_UPDATED with END_REQ: the response comes on the backward path.
-
-    while (!responded_ && !stale(ch))
-        wait(wake(ch));
-
-    const bool cancelled = !responded_;
-    if (cancelled) {
-        // ABORT or SOFT_RESET while the burst is in flight: withdraw it. Its data never
-        // reaches the target; if it already holds the bus it keeps it until its last beat
-        // (5.2 "Leftover bursts"), so the next request on the port queues behind it.
-        phase = CANCEL_REQ;
-        delay = SC_ZERO_TIME;
-        master->nb_transport_fw(trans, phase, delay);
-    }
-    in_flight_ = nullptr;
-    release_port();
-    if (observer_)
-        observer_({ch, cmd == tlm::TLM_WRITE_COMMAND, addr, len, granted_, sc_time_stamp(),
-                   cancelled});
-    const bool ok = trans.is_response_ok();
-    trans.release();
-
-    if (stale(ch))
-        return BusResult::stale;
-    return ok ? BusResult::ok : BusResult::error;
 }
 
 tlm_sync_enum DmaAt::nb_transport_bw(tlm_generic_payload& trans, tlm_phase& phase,

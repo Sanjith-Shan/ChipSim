@@ -17,7 +17,7 @@ scripts/build_systemc.sh --test        # on the Ubuntu 24.04 build host (from a 
 The script clones SystemC at the pinned tag into `$CHIPSIM_WORK/src/systemc`, builds it once as a
 static C++17 library (`build/systemc-lib`, installed to `out/systemc/sdk`), then builds this
 directory with CMake/Ninja in `build/systemc` and copies the runner to
-`$CHIPSIM_WORK/out/systemc/chipsim_sc_vec`. `--test` runs CTest: 66 tests (each unit-test case
+`$CHIPSIM_WORK/out/systemc/chipsim_sc_vec`. `--test` runs CTest: 69 tests (each unit-test case
 in each style it applies to, one process per case, plus the vector checks below).
 
 ## Layout
@@ -34,6 +34,7 @@ in each style it applies to, one process per case, plus the vector checks below)
 | `src/vec.*`, `src/sc_vec_main.cpp` | `.vec` parser, interpreter and `chipsim_sc_vec`. |
 | `tests/test_dma.cpp` | Unit tests (tiny harness in `tests/harness.h`). |
 | `tests/vec/*.vec` | Hand-written vectors; `tests/vec_lt_vs_at.py` runs each in both styles and requires identical results. |
+| `tests/vec_at/*.vec` | Contended vectors, AT only, checked against hand-computed times by `tests/vec_expect.py`. |
 
 The chain walk is written once (`DmaEngine::walk_chain` and `copy`), so the two styles cannot
 disagree about chunking, error priority, descriptor latching or counter updates. They differ
@@ -115,10 +116,16 @@ A burst is one transaction from a `PayloadPool` (memory-managed, so a cancelled 
 reused while a phase for it is still queued):
 
 1. The channel asks the engine's arbiter for the master port (`acquire_port`). The four channels
-   share one port (5.2); the arbiter grants it round-robin, pointer reset to channel 0 by
-   SOFT_RESET, and only once all activity at the current instant has settled
-   (`sc_pending_activity_at_current_time`), so every channel that wants the port at time t
-   competes, whatever delta cycle it asked in.
+   share one port (5.2); the arbiter grants it round-robin (the pointer names the
+   highest-priority channel, 0 after reset, g + 1 after a grant to g), and only once all
+   activity at the current instant has settled (`sc_pending_activity_at_current_time`), so
+   every channel that wants the port at time t competes, whatever delta cycle it asked in.
+   A register write at t is applied after that settling (4.4), so a START at t can raise a
+   fetch request after a grant was already made at t. 5.2 says all requests of one cycle
+   compete together, so `preempt_same_instant_grant` takes such a grant back (it has not
+   used a bus cycle) when the new request has priority under the pointer the grant was made
+   with, and arbitration runs again (`same_instant_start_competes`,
+   `tests/vec_at/same_instant_start.vec`).
 2. `BEGIN_REQ` goes to the bus, which queues it (PEQ, then a queue per initiator port) and
    answers `END_REQ` when the bus is free (round-robin between ports).
 3. At the burst's last beat the bus hands the payload to the memory (which completes in the

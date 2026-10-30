@@ -1,0 +1,18 @@
+# REGISTERS.md 5.2: requests raised in the same cycle compete together, including the
+# first fetch of a START written in that cycle. At 80 ns channel 0 (fetch [0,60), decode
+# [60,80)) asks for its chunk read and channel 1's START asks for its fetch. The pointer is
+# 1 after channel 0's fetch grant, so channel 1 wins: its fetch [80,140) ends in
+# DESC_BUSERR (head in the fault window); channel 0 reads [140,200), writes [200,260).
+# PERF_CYCLES = 6 + 26 = 32. (Reference timing without contention: ch1 140, ch0 200.)
+MF 0x40010000 0x20 0x7
+MW 0x40000000 0000014000000000000002400000000020000000010000000000000000000000
+W 0x14 0x30003
+W 0x108 0x40000000
+W 0x148 0x80000000
+W 0x100 0x403
+ADV 80
+W 0x140 0x403
+WAIT 0x2 1000
+WAIT 0x1 1000
+R 0x20
+END

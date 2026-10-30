@@ -603,6 +603,28 @@ TEST_CASE(abort_restart_at_chunk_boundary) {
     CHECK_EQ(r.perf_cycles(), 44u + 80u);
 }
 
+TEST_CASE(same_instant_start_competes) {
+    // 5.2: at 80 ns channel 0's chunk read (after fetch [0,60) and decode) and channel 1's
+    // first fetch (START written at 80 ns) are raised together. The pointer is 1 after
+    // channel 0's fetch grant, so in AT channel 1 goes first: its fetch [80,140) ends in
+    // DESC_BUSERR, channel 0 reads [140,200) and writes [200,260). LT has no contention:
+    // channel 0 is done at 8 + (4 + 8) = 20 cycles. Same as tests/vec_at/same_instant_start.vec.
+    Rig r("p", style);
+    r.tb.mem_write(SRC, pattern(32, 7));
+    r.desc(DESC, SRC, DST, 32, CSDMA_DESC_F_LAST);
+    r.set(CSDMA_IRQ_MASK, CSDMA_IRQ_DONE(0) | CSDMA_IRQ_DONE(1) | CSDMA_IRQ_ERR(0) |
+                              CSDMA_IRQ_ERR(1));
+    r.start(0, DESC, 4);
+    r.run_to(cyc(8));
+    r.start(1, FAULT, 4);
+    r.run_to(cyc(100));
+    const bool at = style == "at";
+    CHECK(r.edges == (std::vector<Edge>{{1, true, cyc(14)}, {0, true, cyc(at ? 26 : 20)}}));
+    CHECK_EQ(r.status(1), err_status(CSDMA_ERR_DESC_BUSERR));
+    CHECK_EQ(r.perf_cycles(), at ? 6u + 26u : 6u + 20u);
+    CHECK(r.mem(DST, 32) == pattern(32, 7));
+}
+
 TEST_CASE(abort_leftover_burst) {
     // Channel 0 is aborted at 70 cycles, 8 cycles into chunk 2's write burst [62, 80);
     // channel 1 starts an 8-byte copy at the same instant (8 + 6 = 14 cycles alone).

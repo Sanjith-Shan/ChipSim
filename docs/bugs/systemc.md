@@ -52,6 +52,23 @@ caught, root cause, fix.
   in one write at 30 ns (mid-fetch), 60, 440 (chunk boundary) and 700 ns (mid-write): identical
   completion times and PERF_CYCLES.
 
+## S5. AT: a START at instant T lost arbitration to a request granted earlier in T
+
+- **Symptom:** random cross-check (rand7 / rand11, 2000 vectors each): report-only
+  "contended timing sc-at:rtl" max 320 / 490 ns. Shrunk: channel 0 asks for its chunk read at
+  80 ns, channel 1 is started at 80 ns. RTL: ch1 irq 140 ns, ch0 260 ns, PERF_CYCLES 32.
+  sc-at: ch1 200 ns, ch0 260 ns, PERF_CYCLES 38.
+- **Caught by:** the random cross-check (shrunk repro from the coordinator).
+- **Root cause:** the arbiter waits for the instant to settle, but the testbench applies a
+  register write at T only after the hardware's own activity at T (4.4). So channel 0 was
+  granted at 80 ns before channel 1's START existed. 5.2 (now pinned) says every request of a
+  cycle competes, including the first fetch of a START accepted in that cycle; the pointer
+  was 1, so channel 1 should have won.
+- **Fix:** `DmaAt::preempt_same_instant_grant`. A request that arrives at the instant of an
+  existing grant, and has priority under the pointer that grant was made with, takes the
+  grant back (the burst is withdrawn; it has not used a bus cycle) and arbitration runs
+  again. Tests `same_instant_start_competes` (both styles) and `vec_at.same_instant_start`.
+
 ## Spec ambiguities (interpretations chosen)
 
 - **A1. Bus occupancy of an aborted burst (5.2 vs 4.3). Resolved by the spec** (5.2 "Leftover
@@ -61,7 +78,8 @@ caught, root cause, fix.
   6730 ns), and the spec now says so. AT changed: a withdrawn burst that is already on the bus
   stays there until its last beat (no data, no response); the next request queues behind it.
   Now RTL and sc-at agree on that vector (6830 ns).
-- **A2. Arbitration among requests at the same instant (5.2).** "Round-robin" does not say which
+- **A2. Arbitration among requests at the same instant (5.2). Resolved by the spec** (5.2 now
+  pins the pointer rule and same-cycle competition; see S5). Original note: "Round-robin" does not say which
   requests count at instant t. The AT arbiter decides once all activity at t has settled, so a
   channel whose decode or previous burst ends at t competes with channels already waiting; the
   pointer gives priority to the channel after the last one granted. The RTL may sample requests

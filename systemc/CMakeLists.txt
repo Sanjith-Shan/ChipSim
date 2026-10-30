@@ -44,6 +44,7 @@ set(CASES_BOTH
     err_zero_len err_addr_align err_chain_len
     atomic_src_error abort_mid_read abort_mid_write abort_at_chunk_end abort_and_restart
     abort_leftover_burst abort_restart_at_chunk_boundary
+    same_instant_start_competes
     soft_reset_mid_transfer w1c irq_mask ctrl_semantics chunking_4k burst_sizes
     perf_counters overlap_forward lat_params_and_dmi_invalidation)
 set(CASES_LT lt_large_quantum lt_no_dmi)
@@ -78,6 +79,13 @@ add_test(NAME vec.bench_1ch
          COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/vec_lt_vs_at.py
                  $<TARGET_FILE:chipsim_sc_vec> --bench channels=1,desc=8,len=1000,burst=3
                  ${CMAKE_CURRENT_BINARY_DIR}/vec-out)
+# Contended vectors (AT only; LT has no contention by design): expected times by hand.
+add_test(NAME vec_at.same_instant_start
+         COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/vec_expect.py
+                 $<TARGET_FILE:chipsim_sc_vec> at
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/vec_at/same_instant_start.vec
+                 ${CMAKE_CURRENT_BINARY_DIR}/vec-out 1:140 0:260 0x20=32)
+
 # LAT_RD / LAT_WR must be >= 1 (REGISTERS.md 5): the runner refuses 0.
 add_test(NAME vec.reject_lat0
          COMMAND chipsim_sc_vec --style lt --bench channels=1 --param lat_rd=0

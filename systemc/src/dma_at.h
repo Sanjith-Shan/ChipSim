@@ -25,7 +25,9 @@ namespace chipsim {
 // the timing is the reference timing of 5.1.
 //
 // Arbitration is done once all activity at the current instant has settled, so every
-// channel that wants the port at time t competes, whatever delta cycle it asked in.
+// channel that wants the port at time t competes, whatever delta cycle it asked in; a
+// request raised later in the same instant (by a START write) can still take back a grant
+// made at that instant (preempt_same_instant_grant).
 class DmaAt : public DmaEngine {
 public:
     tlm_utils::simple_initiator_socket<DmaAt> master;
@@ -58,7 +60,8 @@ private:
     BusResult burst(unsigned ch, tlm::tlm_command cmd, std::uint64_t addr, unsigned char* buf,
                     unsigned len);
     bool acquire_port(unsigned ch);
-    void release_port();
+    void preempt_same_instant_grant(unsigned ch);
+    void release_port(unsigned ch);
     void arbitrate();
 
     tlm::tlm_sync_enum nb_transport_bw(tlm::tlm_generic_payload& trans, tlm::tlm_phase& phase,
@@ -72,6 +75,9 @@ private:
     std::array<bool, CSDMA_NUM_CH> wants_port_{};
     int port_owner_ = -1;
     unsigned rr_next_ = 0;  // channel with the highest priority at the next grant
+    sc_core::sc_time port_granted_at_;  // when port_owner_ got the port
+    unsigned rr_at_grant_ = 0;          // rr_next_ before that grant
+    std::array<bool, CSDMA_NUM_CH> preempted_{};  // grant taken back at its own instant
     sc_core::sc_event arbitrate_ev_;
 
     // The burst on the port (at most one)

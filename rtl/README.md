@@ -205,5 +205,5 @@ rising edges at multiples of 10 ns.
 
 See `docs/bugs/rtl.md` for every spec ambiguity and the reading taken. The main behavioural
 one: an abort or soft reset cannot recall write beats already accepted by memory (AXI has no
-cancel), so up to one in-flight chunk can be partially written; the spec says "writes
-nothing".
+cancel), so up to one in-flight chunk can be partially written. Spec 4.3 was changed to
+match: those destination bytes are undefined.

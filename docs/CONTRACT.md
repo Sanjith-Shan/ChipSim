@@ -52,6 +52,13 @@ Everything builds and runs on **Ubuntu 24.04 x86-64** (the same image as GitHub 
   `out/` (final artifacts: `out/qemu/bin/qemu-system-aarch64`, `out/systemc/`, `out/bl1.bin`,
   `out/Image`, `out/rootfs.cpio.gz`, ...). Each script documents what it puts in `out/`.
 - Every third-party component is pinned to an exact tag or commit in `scripts/versions.env`.
+- Base Ubuntu 24.04 packages (the list the build-script headers refer to):
+  `build-essential git ninja-build cmake pkg-config ccache python3 python3-venv python3-dev
+  python3-setuptools python3-pyelftools python3-yaml python3-pytest python3-pexpect
+  libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev zlib1g-dev flex bison bc libssl-dev
+  libelf-dev libncurses-dev libgnutls28-dev uuid-dev swig gcc-aarch64-linux-gnu
+  g++-aarch64-linux-gnu device-tree-compiler verilator qemu-system-arm u-boot-tools
+  gdb-multiarch rsync cpio unzip wget curl file xz-utils zstd lz4 dwarves`.
 - Build scripts are idempotent, skip work that is already done, and use `ccache` when present.
 
 ## Vector format
@@ -160,8 +167,8 @@ Never invent one.
   write that it does.
 - Timing numbers compare models against each other and the spec, never real hardware.
 - QEMU does not model caches. Make no cache-coherency claims.
-- The register layout is our own. Do not copy a vendor layout. The words "Tegra" and "NVIDIA"
-  never appear in this repo.
+- The register layout is our own. Do not copy a vendor layout, and do not name any SoC vendor
+  or product family in this repo.
 - Every number in a doc comes from a command that regenerates it, written next to it.
 
 ## Dev helper: `tools/wsl` (maintainers on macOS only)

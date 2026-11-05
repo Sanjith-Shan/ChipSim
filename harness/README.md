@@ -70,16 +70,19 @@ then the driver under Linux. A failure at stage N with N-1 passing says which la
 
 ## The QEMU launcher and the triage bundle
 
-Every guest run goes through `harness.qemu.QemuRun` (`baremetal`, `boot`; `linux` too as soon
-as `scripts/run_dmatest.sh` forwards `-- <qemu args>` to run_boot.sh, which the stage detects;
-until then stage 4 runs the script as a plain command, without QMP triage, `--trace` or
-`--global`):
+Every guest run goes through `harness.qemu.QemuRun`: `baremetal`, `boot`, and `linux`, whose
+`scripts/run_dmatest.sh` forwards everything after `--` to run_boot.sh (the stage detects this,
+and falls back to a plain command without QMP, `--trace` or `--global` on a script that does not).
+In stage 4 the launcher watches the script's own output; on a failure the triage uses the guest
+serial console the script writes (`dmatest/console.log`). A `-global chipsim-dma.fault-*` there
+puts run_dmatest.sh in its fault mode (abort test and multi-thread pass skipped):
 
 - QEMU always gets a QMP socket, so a failing guest is **stopped, not killed**, and inspected.
 - Two clocks: a wall-clock timeout per stage and a **no-output watchdog**. A guest that prints
   nothing for N seconds is a `hang`; one that keeps printing past the deadline is a `timeout`.
   QEMU dying is a `crash`. They are different diagnoses.
-- `--trace` turns on the `chipsim_dma_*` trace events into `dma-trace.log`.
+- `--trace` turns on the `chipsim_dma_*` trace events into `dma-trace.log` (`-trace ...,file=`
+  plus `-D`, so trace lines never land in the serial console).
 - The console is cleaned (ANSI, CR) and written live to `console.log` as `seconds | text`.
 
 On any failure or hang, `harness.triage.collect()` writes into the stage directory:
@@ -158,7 +161,7 @@ tree, so after the first full build each mutant costs one recompile of `chipsim_
 link. `inject --check` (in CI) verifies every patch still applies to the current source.
 
 Baseline: before the mutants, the same ladder is climbed with the good QEMU. A stage that
-already fails there (today: `qtest`, see below) is *tolerated*: it does not stop a mutant's
+already fails there is *tolerated*: it does not stop a mutant's
 climb and cannot be credited with catching the mutation. The catching stage is the first one
 that fails on the mutant but passed on the good build.
 
@@ -167,49 +170,49 @@ it, its status and reason, detection time (ladder wall time up to and including 
 stage), and the triage pointer. `--keep-going` climbs the whole ladder for each scenario and
 also lists every other stage that failed.
 
-Last run: `python -m harness inject --all` on the build host, 2026-12-04 (results/inject/20261204T195350Z/inject.json).
+Last run: `python -m harness inject --all` on the build host, 2026-12-04,
+`results/inject/20261204T200447Z/inject.json` (baseline: the good build passes every stage).
 
-| Scenario | Injected | Caught by | Detection (s) | Also failing / note |
+| Scenario | Injected | Caught by | Detection (s) | First evidence |
 |---|---|---|---|---|
-| baseline | good build | (qtest fails on the good build too, tolerated) | - | |
-| mut-01-bytes-done-abort | BYTES_DONE counts one chunk too many on ABORT | crosscheck (fail) | 5.1 | 6 divergences {'reg_value': 3, 'expect': 3} |
-| mut-02-w1c-clears-all | a W1C write to IRQ_STATUS clears every bit, not just the ones written | crosscheck (fail) | 5.7 | 6 divergences {'reg_value': 3, 'wait': 1, 'irq_seq': 1, 'timing': 2, 'expect': 3} |
-| mut-03-dst-err-code | a destination bus error reports ERR_CODE SRC_BUSERR (2) instead of DST_BUSERR (3) | crosscheck (fail) | 5.9 | 4 divergences {'reg_value': 2, 'expect': 2} |
-| mut-04-irq-ignores-mask | the interrupt lines ignore IRQ_MASK (line = any IRQ_STATUS bit of the channel) | crosscheck (fail) | 4.9 | 9 divergences {'reg_value': 3, 'wait': 2, 'irq_seq': 3, 'timing': 4, 'expect': 4} |
-| mut-05-no-4k-split-src | chunks no longer split at 4 KiB source page boundaries (data still correct, timing is not) | crosscheck (fail) | 7.5 | 2 divergences {'reg_value': 1, 'timing': 1, 'expect': 1} |
-| mut-06-chain-len-off-by-one | CHAIN_LEN error after 257 descriptors instead of 256 | crosscheck (fail) | 5.2 | 2 divergences {'reg_value': 1, 'mem': 1, 'timing': 1, 'expect': 1} |
-| fault-src | 10% of source reads fail (standard firmware) | baremetal (fail) | 82.3 | CHIPSIM-BAREMETAL: FAIL (21/32) |
-| fault-dst | 10% of destination writes fail (standard firmware) | baremetal (fail) | 81.3 | CHIPSIM-BAREMETAL: FAIL (21/32) |
-| fault-desc | 10% of descriptor fetches fail (standard firmware) | baremetal (fail) | 64.8 | CHIPSIM-BAREMETAL: FAIL (11/32) |
-| fault-recovery | 5% source faults, fault-recovery firmware | passed (pass) | - |  |
-| fault-linux | 2% source faults under Linux dmatest | not run (error) | 2.4 | cannot apply QEMU options (fault injection): scripts/run_dmatest.sh does not forward `-- < |
+| mut-01-bytes-done-abort | BYTES_DONE one chunk too many on ABORT | qtest | 2.6 | `test_abort`: BYTES_DONE 32, expected 24 |
+| mut-02-w1c-clears-all | W1C clears every IRQ_STATUS bit | qtest | 2.8 | `test_same_instant`: IRQ_STATUS 0x0, expected 0x1 |
+| mut-03-dst-err-code | dst bus error reports SRC_BUSERR | qtest | 2.8 | `expect_end_at`: CH_STATUS 0x204, expected 0x304 |
+| mut-04-irq-ignores-mask | lines ignore IRQ_MASK | qtest | 2.3 | `expect_end_at`: line high while masked |
+| mut-05-no-4k-split-src | no 4 KiB split on the source side | qtest | 2.2 | `test_4k_boundary`: BYTES_DONE 0, expected 8 |
+| mut-06-chain-len-off-by-one | CHAIN_LEN after 257 descriptors | qtest | 2.4 | `expect_end_at`: CH_STATUS 0x001, expected 0x604 |
+| fault-src | 10% source reads fail, standard firmware | baremetal | 82.4 | FAIL (21/32), `polled_copy/ch0`: ERR_CODE 2 |
+| fault-dst | 10% destination writes fail, standard firmware | baremetal | 78.8 | FAIL (21/32), ERR_CODE 3 |
+| fault-desc | 10% descriptor fetches fail, standard firmware | baremetal | 73.0 | FAIL (11/32), ERR_CODE 1 |
+| fault-recovery | 5% source faults, recovery firmware | passes (control) | - | 32/32 |
+| fault-linux | 2% source faults under dmatest | passes (control) | - | 1436 of 2165 dmatest transfers failed with errors, driver error path clean (no splat), as run_dmatest.sh's fault mode requires |
 
-Reading it: with `qtest` failing on the good build at the time (bug H7), every mutation was first
-caught by the cross-check, about 5 s into the ladder; the triage pointer of each row is the
-first divergence bundle (vector, every model's output, decoded report). Earlier runs with
-`--keep-going` show the same mutants also failing the bare-metal stage (mut-01: `abort/ch0`,
-4/32 failed), while `boot` and `linux` still passed: the Linux driver and dmatest do not exercise
-abort accounting. The fault scenarios show the inverse: the standard firmware correctly refuses
-to pass under injected bus errors, and the recovery firmware passes 32/32 under 5% source
-faults. `fault-linux` could not run (stage 4 cannot pass QEMU options yet, see below).
+Reading it: every model bug is caught at stage 1b, within 3 s of ladder time, by a named
+qtest assertion: the cheapest stage that can see it. In an earlier run, while `test_chain`
+still failed on the good build (bug H7, so qtest was tolerated), the same six mutants were all
+caught by the cross-check about 5 s in, and with `--keep-going` mut-01 also failed bare metal
+(`abort/ch0`) while `boot` and `linux` passed: the Linux driver and dmatest do not exercise
+abort accounting. Fault injection is the inverse experiment: the standard firmware refuses to
+pass under bus-error storms, while the recovery firmware and the Linux driver (fault mode) pass.
+Detection for the fault rows is longer because the bare-metal stage runs every test to its
+verdict; the first `[FAIL]` line appears much earlier (`metrics.first_fail_s` in the summary).
 
 ## Last full ladder run
 
-`python -m harness ladder --keep-going --random 50 --seed 7` on the build host (4 cores, shared),
-2026-12-04, `results/ladder/20261204T192152Z/summary.json`:
+`CHIPSIM_GIT_COMMIT=e7f88f5 python -m harness ladder --keep-going --random 50 --seed 7 --trace`
+on the build host (4 cores, shared), 2026-12-04, `results/ladder/20261204T200355Z/summary.json`:
+**PASS, 8 stages in 51.6 s.**
 
-| Step | Stage | Status | Time (s) | Counts / reason |
+| Step | Stage | Status | Time (s) | Counts |
 |---|---|---|---|---|
-| 0 | spec | pass | 0.9 | 3/3 steps, 29 vectors |
+| 0 | spec | pass | 0.8 | 3/3 steps, 29 vectors |
 | 1 | smoke | pass | 0.3 | 2/2 tests |
-| 1b | qtest | **fail** | 1.0 | `test_chain`: `'irq(&d, 0)' should be FALSE` (bug H7, open) |
-| 1b | models | pass | 1.3 | CTest 66/66 (builds up to date) |
-| 1b | crosscheck | pass | 31.5 | 79 vectors (29 directed + 50 random) x 5 models, 0 divergences |
-| 2 | baremetal | pass | 2.7 | 32/32 |
-| 3 | boot | pass | 5.2 | 8 banners in order, DT node visible |
-| 4 | linux | pass | 25.5 | dmatest 3165 tests, 0 failures |
-
-Without `--keep-going` the same ladder stops at `qtest` and prints the reason and log path.
+| 1b | qtest | pass | 3.6 | 18/18 tests |
+| 1b | models | pass | 14.6 | CTest 66/66, RTL lint + unit tests (builds up to date) |
+| 1b | crosscheck | pass | 13.2 | 79 vectors (29 directed + 50 random) x 5 models, 0 divergences |
+| 2 | baremetal | pass | 2.2 | 32/32 |
+| 3 | boot | pass | 2.8 | 8 banners in order, DT node visible in the guest |
+| 4 | linux | pass | 14.0 | dmatest 3165 transfers, 0 failures |
 
 ## summary.json (schema 1)
 

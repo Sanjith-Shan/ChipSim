@@ -73,7 +73,7 @@ components are listed too, with the component named.
 - **Fix:** the stage always passes `-icount shift=0` (QEMU merges a repeated `-icount`, checked
   on the build host, so it stays correct if run_boot.sh adds it by default). Then 32/32 pass.
 
-## H7. (qemu, open) qtest `test_chain` fails on the good build
+## H7. (qemu) qtest `test_chain` failed on the good build
 
 - **Symptom:** `ERROR:chipsim-dma-test.c:370:test_chain: 'irq(&d, 0)' should be FALSE`; the
   qtest binary aborts after 3 passing tests, so 15 tests never run.
@@ -82,7 +82,8 @@ components are listed too, with the component named.
   same virtual instant the device set it, then expects the line low. REGISTERS.md 4.4 says set
   wins over clear at the same instant, which is what the model does, so the test contradicts
   the spec (or the spec needs to say whether "the same instant" covers a set that already
-  happened earlier in that instant). Reported to the QEMU owner.
+  happened earlier in that instant). Reported to the QEMU owner, who fixed it on their side;
+  after `harness build qemu` picked up the change, `harness run qtest` passes 18/18.
 - **Effect on the harness:** `inject` treats `qtest` as failing on the baseline (tolerated), so
   mutants are attributed to the next stage that catches them.
 

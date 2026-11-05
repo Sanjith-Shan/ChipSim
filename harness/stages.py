@@ -20,8 +20,9 @@ from pathlib import Path
 from typing import Callable
 
 from harness import triage
-from harness.common import REPO, CmdResult, out_dir, rel, run_logged
-from harness.console import (BAREMETAL_BANNERS, LINUX_BANNERS, Timeline, parse_test_lines,
+from harness.common import REPO, CmdResult, clean_console, out_dir, rel, run_logged
+from harness.console import (BAREMETAL_BANNERS, LINUX_BANNERS, Timeline, lines_from_text,
+                             parse_test_lines,
                              parse_timeline, parse_verdict, VERDICT_RX)
 from harness.qemu import Event, QemuRun
 from harness.result import ERROR, FAIL, HANG, PASS, TIMEOUT, Context, StageResult
@@ -315,18 +316,24 @@ def stage_linux(ctx: Context) -> StageResult:
     last_line = ""
     t0 = time.monotonic()
     wall = _wall(ctx, 4200)  # run_dmatest.sh's own cap is boot 300 s + 4 x test 900 s
+    run: QemuRun | None = None
     if forwards:
         run = QemuRun(argv, d, wall_timeout=wall, idle_timeout=_wall(ctx, 900), trace=ctx.trace,
                       extra_qemu_args=ctx.qemu_args, env=ctx.qemu_env())
         run.start()
         ev = run.expect({}, fail=GUEST_FAIL)
         rc = run.exit_code if ev.kind == "exit" else None
-        if ev.kind not in ("exit",):
+        last_line = next((x.text for x in reversed(run.lines) if x.text.strip()), "")
+        if ev.kind != "exit":
+            # Hang or timeout: QEMU is still up, so QMP triage sees the live guest.
             res.status = _event_status(ev)
             res.reason = f"{ev.detail or ev.key}" + (f": {ev.match[0][:120]}" if ev.match else "")
+            _use_guest_console(run, out)
             _triage(run, res, _triage_kind(ev), ev.t, parse_timeline(run.lines, LINUX_BANNERS))
         run.stop()
         res.add("log", run.console_path)
+        if run.trace_path.exists():
+            res.add("trace", run.trace_path)
     else:
         r = run_logged(argv, d / "run_dmatest.log", wall, env=ctx.qemu_env())
         rc = None if r.timed_out else r.rc
@@ -352,8 +359,19 @@ def stage_linux(ctx: Context) -> StageResult:
     elif res.status == PASS:
         res.status = FAIL
         res.reason = f"run_dmatest.sh exit {rc}, no summary.json: {last_line.strip()[:160]}"
+    if run is not None and res.status == FAIL and res.triage is None:
+        _use_guest_console(run, out)
+        _triage(run, res, "fail", run.now(), parse_timeline(run.lines, LINUX_BANNERS))
     res.duration_s = round(time.monotonic() - t0, 3)
     return res
+
+
+def _use_guest_console(run: QemuRun, out: Path) -> None:
+    """run_dmatest.sh's stdout is its own progress log; the guest's serial console is in
+    <out>/console.log (raw). Triage wants the guest's: banners, U-Boot reloc line, last words."""
+    guest = out / "console.log"
+    if guest.exists():
+        run.lines = lines_from_text(clean_console(guest.read_text(errors="replace")), dt=0.0)
 
 
 # ---- registry -----------------------------------------------------------------------------

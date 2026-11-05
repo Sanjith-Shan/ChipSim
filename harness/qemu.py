@@ -86,7 +86,10 @@ class QemuRun:
         qemu_args = ["-qmp", f"unix:{self.qmp_path},server=on,wait=off",
                      *self.extra_qemu_args]
         if self.trace:
-            qemu_args += ["-trace", f"enable={TRACE_EVENTS},file={self.trace_path}"]
+            # -D as well: depending on the trace backend, `file=` alone can still leave the
+            # events on stderr, i.e. in the middle of the serial console.
+            qemu_args += ["-trace", f"enable={TRACE_EVENTS},file={self.trace_path}",
+                          "-D", str(self.trace_path)]
         # Belt and braces: coreutils timeout outlives a harness that is itself killed.
         guard = (["timeout", "--kill-after=10", str(int(self.wall_timeout + 60))]
                  if shutil.which("timeout") else [])

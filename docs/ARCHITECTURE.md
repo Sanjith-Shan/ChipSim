@@ -75,8 +75,13 @@ because each grant carries the latency the bus had when it was given.
 
 **SystemC AT (`systemc/src/dma_at.cpp`).** Four-phase `nb_transport` with PEQs. The four channels
 share one master port through an arbiter (`DmaAt::acquire_port`) that decides only after all
-activity at the current instant has settled, round-robin, pointer reset by SOFT_RESET. A burst
-holds the bus from grant to last beat. On ABORT, a queued request leaves the queue, but a burst
+activity at the current instant has settled, round-robin as 5.2 now pins it: after a grant to
+channel `g` the pointer moves to `(g + 1) mod 4`, reset to 0 by SOFT_RESET, and every request
+raised in the same cycle competes, including the first fetch of a START written at that instant.
+Because the testbench applies a register write at T only after the hardware's own activity at T,
+a START could arrive after a grant was already made at T; `DmaAt::preempt_same_instant_grant`
+takes such a grant back if the newcomer has priority (bug S5). A burst holds the bus from grant
+to last beat. On ABORT, a queued request leaves the queue, but a burst
 already on the bus stays until its last beat (5.2), except one granted at the very instant of
 the abort, which has not used a cycle (`Bus::cancel`, bug S4). Trade-off: burst-level, not
 beat-level, timing; slower than LT.
@@ -132,7 +137,7 @@ expectations.
 | Every `R` value, every `MR` hash, `WAIT` timeout flag and lines, per-channel irq level sequence | exact | Data and the order of a channel's interrupt edges are the functional contract; any difference is a bug somewhere |
 | Event times of `R`, `WAIT`, irq edges | 0 ns among spec-py, QEMU, LT, AT; 10 ns (one cycle) for any pair with rtl | The four reference-timing models implement the same formula; the RTL's register writes while busy cost one real cycle |
 | `PERF_CYCLES` reads | within the pair's tolerance in cycles | A one-cycle shift of START or ABORT shifts the counter by the same amount |
-| Contended vectors | timing-dependent reads skipped, no times compared; sc-at vs rtl differences go to `timing_contended_report` | 4.5 leaves interleaving open; only AT and RTL model contention |
+| Contended vectors | timing-dependent reads skipped, no times compared; sc-at vs rtl differences go to `timing_contended_report` (0 ns max on both experiment-1 runs, RESULTS.md section 1) | 4.5 leaves interleaving open; only AT and RTL model contention |
 | `leftover` vectors | exact within the reference-timing group; report-only (`timing_leftover_report`) when sc-at or rtl is involved | By 5.2 only contention models show the drain delay |
 | Order of irq edges between different channels within tolerance | not compared | Spec does not order them |
 

@@ -122,9 +122,10 @@ python -m tools.regmap decode 0x144 0x304
 #  CH1.CH_STATUS = 0x00000304: BUSY=0 DONE=0 ERROR=1 ERR_CODE=3 (DST_BUSERR)
 ```
 
-Measured runtimes (`harness/README.md`, one `python -m harness ladder --keep-going --random 50
---seed 7` on the Ubuntu 24.04 WSL2 build host, 4 cores shared with other jobs, builds up to
-date): crosscheck 31.5 s (79 vectors x 5 models), baremetal 2.7 s, boot 5.2 s, linux 25.5 s.
+Measured runtimes (`harness/README.md`, `python -m harness ladder --keep-going --random 50
+--seed 7 --trace` on the Ubuntu 24.04 WSL2 build host, 4 cores shared with other jobs, builds up
+to date): all 8 stages pass in 51.6 s; qtest 3.6 s (18/18), models 14.6 s, crosscheck 13.2 s
+(79 vectors x 5 models), baremetal 2.2 s, boot 2.8 s, linux 14.0 s.
 QEMU start to Linux shell: 3432 ms median of 3 runs on the same loaded host (`docs/BOOT.md`).
 
 The SystemC and RTL models also build and test natively on macOS (Apple Silicon, Homebrew
@@ -161,8 +162,11 @@ The full log is [docs/BUGS.md](docs/BUGS.md). Some of the more instructive entri
   vectors had the RTL 20-60 ns late. Fix: one shared rule (`vectors/timing_class.py:
   active_write_runs`) used by the generator, compiler and shrinker. Caught by the random
   cross-check.
-- **U-Boot and Linux ran at EL1, not EL2.** QEMU has no EL2 without `virtualization=on`. Caught by
-  decoding BL31's `SPSR = 0x3c5` while annotating the boot log.
+- **The spec never said how round-robin breaks a same-cycle tie.** Contended vectors had sc-at
+  and RTL up to 490 ns apart; a 12-line shrunk repro showed RTL granting the channel started
+  that cycle and sc-at the one that asked earlier in the same instant. Spec 5.2 now pins the
+  pointer rule and same-cycle competition; the RTL was right and sc-at was fixed (SPEC-9, S5).
+  Caught by the random cross-check.
 
 ## Repo map
 

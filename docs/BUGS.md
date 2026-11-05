@@ -29,6 +29,7 @@ Classes:
 | S2 | systemc | AT burst trace shows overlapping bursts | unit test | model bug |
 | S3 | systemc | Three unit-test mistakes (E529, wrong completion time, bad descriptor hex) | unit test | runner or tooling bug |
 | S4 | systemc | AT keeps a burst granted at the abort instant as a leftover | cross-check | model bug |
+| S5 | systemc | AT: a START at instant T lost arbitration to a grant made earlier in T | cross-check | model bug |
 | RTL-1 | rtl | MULTIDRIVEN on every `*_d` signal | lint | model bug |
 | RTL-2 | rtl | False combinational loop regs <-> channels | lint | model bug |
 | RTL-3 | rtl | Async reset mixed with `disable iff` | lint | model bug |
@@ -54,10 +55,10 @@ Classes:
 | H1 | harness | Every host stage died with `TypeError` | harness self-check | runner or tooling bug |
 | H2 | harness | Smoke stage "passed" zero qtests | harness self-check | runner or tooling bug |
 | H3 | harness | Triage symbolized a BL31 PC inside `bl1.elf` | review | runner or tooling bug |
-| H4 / BM1 | qemu, harness, baremetal | QEMU aborts: duplicate property `chipsim-dma` | ladder (smoke), bare metal | model bug |
+| Q3 / H4 / BM1 | qemu, harness, baremetal | QEMU aborts: duplicate property `chipsim-dma` | qtest (then smoke stage, bare metal) | model bug |
 | H5 | harness | Triage lost the exception level on QEMU 11 | review | runner or tooling bug |
 | H6 | harness | Bare-metal stage 6/32 failures without `-icount` | ladder (baremetal) | runner or tooling bug |
-| H7 | harness, qemu | qtest `test_chain` acknowledges at the set instant | ladder (qtest) | runner or tooling bug |
+| Q4 / H7 | qemu, harness | qtests and a vector acknowledged at the set instant | qtest (ladder `qtest` stage) | runner or tooling bug |
 | H8 | harness | Killed harness left an orphaned QEMU and console driver | review | runner or tooling bug |
 | B1 | boot | Buildroot refuses a `PATH` with spaces (WSL) | build (script) | build or environment |
 | B2 | boot | TF-A build missing `libfdt` (submodules) | build (script) | build or environment |
@@ -80,42 +81,44 @@ Classes:
 | SPEC-6 | spec | When `BURST` is sampled | writing the spec as code | spec ambiguity |
 | SPEC-7 | spec | Range of `LAT_RD`/`LAT_WR` | writing the spec as code | spec ambiguity |
 | SPEC-8 | spec | Leftover burst after abort delays the next bus user | cross-check | spec ambiguity |
-| SPEC-9 | spec | Round-robin tie-break on the grant cycle (open) | cross-check | spec ambiguity |
+| SPEC-9 | spec | Round-robin pointer and same-cycle requests unspecified | cross-check | spec ambiguity |
+| X1 | experiments, contract | QEMU's vector RAM starts with the device tree, not zeros (open) | cross-check (experiment 1) | spec ambiguity |
+| X3 | experiments, driver | Stage 4 abort test missed its copy once in 20 ladder runs (open) | ladder (`linux` stage) | runner or tooling bug |
 
 "Writing the spec as code" means the question came up while turning REGISTERS.md into the YAML
 register map, the RTL or the spec model, before any test ran.
 
 ### Counts
 
-Computed from the 58 rows above.
+Computed from the 61 rows above.
 
 | Class | Count |
 |---|---|
-| runner or tooling bug | 25 |
-| model bug | 10 |
-| spec ambiguity | 9 |
+| runner or tooling bug | 26 |
+| model bug | 11 |
+| spec ambiguity | 10 |
 | generator bug | 8 |
 | build or environment | 6 |
-| **total** | **58** |
+| **total** | **61** |
 
 | Caught by | Count | Rows |
 |---|---|---|
-| cross-check | 11 | S4, RTL-7..10, V-8, V-10, V-11, V-12, SPEC-8, SPEC-9 |
+| cross-check | 13 | S4, S5, RTL-7..10, V-8, V-10, V-11, V-12, SPEC-8, SPEC-9, X1 |
 | review (code review, reading logs or output) | 11 | RTL-4..6, V-1, V-2, V-9, H3, H5, H8, B3, D6 |
 | writing the spec as code | 7 | SPEC-1..7 |
 | build (compiler or build script) | 6 | Q1, Q2, B1, B2, P1, P2 |
 | unit test or spec-model check | 6 | S1, S2, S3, V-5, V-6, V-7 |
 | dmatest runner checks | 5 | D1..D5 |
 | lint (Verilator `-Wall`) | 3 | RTL-1..3 |
-| ladder stage (smoke, qtest, baremetal) | 3 | H4/BM1, H6, H7 |
+| QEMU qtest or a ladder stage | 4 | Q3/H4/BM1, Q4/H7, H6, X3 |
 | bare-metal test run directly | 2 | BM2, BM3 |
 | harness self-check | 2 | H1, H2 |
 | tool run or demo | 2 | V-3, V-4 |
 
 Two things stand out. The cross-check caught most of the subtle problems, and more than half of
-those were in the runners or the vectors, not in a model: a cross-check is only as good as the
-time model every runner shares. And most model bugs were caught before any cross-model run, by
-lint, unit tests or review.
+those (7 of 13) were in the runners or the vectors, not in a model: a cross-check is only as good as the
+time model every runner shares. And most model bugs (8 of 11) were caught before any cross-model
+run, by the compiler, lint, unit tests, qtest or review.
 
 ## Spec changes these forced
 
@@ -126,6 +129,7 @@ Each maps to a line of the changelog at the end of `docs/REGISTERS.md`.
 | 1.0, clarifications only (found while writing the machine-readable register map) | Byte order of `ID` ("C" is bits [31:24]); every unnamed bit is RAZ/WI; the high-address-bit rule cannot apply to the head pointer | SPEC-1, SPEC-2, SPEC-3 |
 | 1.0, clarifications (found while writing the RTL) | New 4.4: internal events before register access at the same instant, set wins over W1C; in-flight chunk destination undefined after abort or reset (was "writes nothing"); `BURST` sampled when the fetch begins; `LAT_RD`/`LAT_WR` >= 1 | SPEC-4, SPEC-5, SPEC-6, SPEC-7 |
 | 1.0, clarification (found by the cross-check on `s2_2_start_gating`) | 5.2 "Leftover bursts": a burst cut off by abort or reset holds the bus until its last beat | SPEC-8 |
+| 1.0, clarification (found by the random cross-check, sc-at vs RTL on contended vectors) | 5.2: the round-robin pointer rule (after a grant to `g` it moves to `(g + 1) mod 4`) and that all requests raised in one cycle compete together, including the first fetch of a START accepted in that cycle | SPEC-9, S5 |
 
 The build contract (`docs/CONTRACT.md`) changed too: `WAIT` `lines` is ANDed with the mask,
 `--param` overrides a `P` line, register ops while the engine is idle are free in vector time
@@ -168,7 +172,7 @@ REGISTERS.md 1.0 and the seeded header.
 - **Resolution:** new 4.4. The internal event is applied first; a W1C does not clear a bit the
   hardware set at that instant. The RTL implements it as
   `irq_status_q <= (irq_status_q & ~irq_clr) | irq_set` (`rtl/src/csdma_regs.sv`).
-- **Knock-on:** V-7 (19 directed vectors) and H7 (one qtest) acknowledged at the set instant.
+- **Knock-on:** V-7 (19 directed vectors) and Q4/H7 (qtests and a vector) acknowledged at the set instant.
 
 ### SPEC-5. An abort cannot recall a burst
 - **From:** `docs/bugs/rtl.md` ambiguity 5, `docs/bugs/vectors.md` item 3.
@@ -208,17 +212,19 @@ REGISTERS.md 1.0 and the seeded header.
   changed to keep a withdrawn on-bus burst until its last beat (then also 6830 ns). The vector
   tools got a `leftover` timing class (V-8).
 
-### SPEC-9. Round-robin tie-break on the grant cycle (open)
-- **From:** `docs/bugs/vectors.md`, "Observations"; related `docs/bugs/systemc.md` A2.
-- **Symptom:** with the multi-write effect removed (V-11), 47 of 500 seed-7 contended vectors
-  still differ by more than 50 ns between sc-at and rtl. Shrunk repro: channel 0's first chunk
-  read and channel 1's first fetch request the bus in the same cycle at 80 ns. RTL grants
-  channel 1 first (ch1 irq at 140 ns, `PERF_CYCLES` 32); sc-at grants channel 0 (ch1 at 200 ns,
-  `PERF_CYCLES` 38).
-- **Caught by:** cross-check, contended timing report (report-only, not a divergence).
-- **Status:** open. 5.2 says only "round-robin, starting from channel 0 after reset". It does
-  not say how a request that appears on the grant cycle is ordered. The spec should settle it
-  before either model changes.
+### SPEC-9. Round-robin pointer and same-cycle requests
+- **From:** `docs/bugs/vectors.md` "Observations", `docs/bugs/systemc.md` A2 and S5.
+- **Symptom:** after V-11 removed the multi-write effect, 47 of 500 seed-7 contended vectors
+  still differed by more than 50 ns between sc-at and rtl (report-only). They shrank to one
+  12-line vector: channel 0's first chunk read and channel 1's first fetch (its START written at
+  80 ns) want the bus in the same cycle. RTL granted channel 1 first (ch1 irq 140 ns, ch0 260 ns,
+  `PERF_CYCLES` 32); sc-at granted channel 0 (ch1 200 ns, `PERF_CYCLES` 38).
+- **Caught by:** cross-check, contended timing report.
+- **Root cause:** 5.2 said only "round-robin, starting from channel 0 after reset". It did not
+  say where the pointer moves or how a request raised on the grant cycle is ordered.
+- **Resolution:** 5.2 now says the pointer moves to `(g + 1) mod 4` after a grant to `g`, and all
+  requests raised in one cycle compete together, including the first fetch of a START accepted
+  in that cycle. That is what the RTL did; sc-at was fixed (S5).
 
 ### Other open spec questions (not counted above)
 
@@ -257,28 +263,32 @@ Logged with the reading each model takes; no vector depends on them unless state
   does not have them.
 - **Fix:** dropped `--disable-download`; meson fetches the pinned revisions from QEMU's wrap files.
 
-### H4 / BM1. QEMU aborts at machine creation: duplicate property `chipsim-dma`
-- **Symptom:** every guest and qtest run died at once: `attempt to add duplicate property
+### Q3 / H4 / BM1. QEMU aborts at machine creation: duplicate property `chipsim-dma`
+- **Symptom:** every qtest and guest run died at once: `attempt to add duplicate property
   'chipsim-dma' to object (type 'virt-11.1-machine')`.
-- **Caught by:** ladder stage `smoke` (`qtest aborted after 0 ok`) and the first bare-metal run.
-- **Root cause:** an earlier version of patch 0002 registered a machine property `chipsim-dma`
-  (the on/off switch) and then added the device as a QOM child with the same name; child links
-  are properties too. The patch was fixed to `chipsim-dma0`, but the installed binary had been
-  built before that change.
-- **Fix:** rebuild (`python -m harness build qemu`; the content hash of `qemu/patches` no longer
-  matched the stamp). This is the case input-hash staleness exists for.
+- **Caught by:** qtest, first run (Q3); later by ladder stage `smoke` (`qtest aborted after 0
+  ok`, H4) and the first bare-metal run (BM1), which were still using the old installed binary.
+- **Root cause:** patch 0002 added the device as a QOM child named `chipsim-dma`, the same name
+  as the machine's on/off property; child links are properties too. The patch was fixed to
+  `chipsim-dma0`, but the binary installed from the first build stayed in `$CHIPSIM_WORK/out/qemu`
+  and nothing re-validated it.
+- **Fix:** child `/machine/chipsim-dma0`; a rebuild (`python -m harness build qemu`; the content
+  hash of `qemu/patches` no longer matched the stamp, which is the case input-hash staleness
+  exists for). `build_qemu.sh` also takes a lock so two concurrent runs cannot re-patch the tree
+  under a running ninja.
 
-### H7. qtest `test_chain` acknowledged at the set instant
-- **Symptom:** `ERROR:chipsim-dma-test.c:370:test_chain: 'irq(&d, 0)' should be FALSE`; the qtest
-  binary aborted after 3 tests, so 15 never ran.
-- **Caught by:** ladder stage `qtest`, every run after the H4 rebuild.
-- **Root cause:** the test wrote the W1C for `DESC[0]` at the same virtual instant the device set
-  it and expected the line low. Spec 4.4 says set wins, which is what the model does.
-- **Status:** `docs/bugs/harness.md` records it as open and reported to the QEMU owner. The test
-  source in the tree now steps 10 ns before the acknowledge (`step(&d, 10)`, with a comment
-  citing 4.4). No ladder run after that change is recorded in the docs.
-- **Effect:** `inject` treated `qtest` as failing on the baseline (tolerated), so planted bugs
-  were credited to the next stage that caught them.
+### Q4 / H7. Tests and vectors acknowledged interrupts at the instant they were set
+- **Symptom:** after the set-wins clarification (SPEC-4), `/aarch64/chipsim-dma/chain` failed
+  (`'irq(&d, 0)' should be FALSE`) and aborted the qtest binary after 3 tests, so 15 never ran;
+  `migration` failed the same way; in `qemu/tests/chain_desc_irq.vec` the second `WAIT` returned
+  at once on the un-cleared `DESC` bit.
+- **Caught by:** qtest (ladder stage `qtest`, H7) and a vector run.
+- **Root cause:** the tests stepped to exactly the event time and wrote the W1C at that instant.
+  Under 4.4 the device correctly keeps the bit.
+- **Fix:** every ack happens at least 10 ns after the set instant; a new qtest
+  `/aarch64/chipsim-dma/same-instant` tests set-wins directly. `harness run qtest` passes 18/18.
+- **Effect while it was open:** `inject` treated `qtest` as failing on the baseline (tolerated),
+  so planted bugs were credited to the next stage that caught them.
 
 ---
 
@@ -319,6 +329,20 @@ Logged with the reading each model takes; no vector depends on them unless state
   before the next burst issues; a burst that has not used one cycle is not in flight.
 - **Fix:** `Bus::cancel` drops an active burst whose grant time is the current instant. Test
   `abort_restart_at_chunk_boundary`; checked against the RTL runner at 30, 60, 440 and 700 ns.
+
+### S5. AT: a START at instant T lost arbitration to a request granted earlier in T
+- **Symptom:** random cross-check (seeds 7 and 11, 2000 vectors each): contended sc-at vs rtl
+  timing report max 320 / 490 ns. Shrunk repro as in SPEC-9.
+- **Caught by:** the random cross-check (repro shrunk by the coordinator).
+- **Root cause:** the AT arbiter waits for the instant to settle, but the testbench applies a
+  register write at T only after the hardware's own activity at T (4.4). So channel 0 was granted
+  at 80 ns before channel 1's START existed. With the pointer at 1, channel 1 should have won.
+- **Fix:** `DmaAt::preempt_same_instant_grant`: a request that arrives at the instant of an
+  existing grant, and has priority under the pointer that grant was made with, takes the grant
+  back (the burst has not used a bus cycle) and arbitration runs again. Tests
+  `same_instant_start_competes` and `vec_at.same_instant_start`. Afterwards the contended sc-at vs rtl
+  report is 0 ns max on both experiment-1 runs (RESULTS.md section 1: 54872 and 215550 timed
+  records).
 
 ---
 
@@ -591,3 +615,32 @@ Logged with the reading each model takes; no vector depends on them unless state
 
 ### P2. Verilator 5.054's FST writer needs lz4 outside clang's default path
 - **Fix:** `build_rtl.sh` adds Homebrew's include and lib paths on Darwin only.
+
+---
+
+## Experiments (`docs/bugs/experiments.md`)
+
+### X1. QEMU's vector-platform RAM is not zero at start (open)
+- **Symptom:** experiment 1 (2529 vectors, 5 models, seed 2027): 2 vectors diverge, qemu only,
+  memory only; e.g. `rand_single_s2027_01345` `MR 0x40000ff8 0x11` reads ASCII `...virtio,mm` on
+  qemu and zeros on the other four. Every register value, irq edge and time agrees.
+- **Caught by:** cross-check (experiment 1).
+- **Root cause:** a contract gap. CONTRACT.md defines the vector platform's RAM but not its
+  initial contents. spec-py, SystemC and the RTL bench start zeroed; QEMU's `virt` board writes
+  its device tree at `0x4000_0000` even under `-accel qtest`. Both vectors read bytes no op wrote.
+- **Status:** not fixed. Options: say RAM starts zeroed and clear it in `qemu/run_vec.py`, or say
+  it is undefined and never `MR` unwritten bytes.
+
+### X3. Stage 4 abort test missed its copy once in 20 ladder runs (open)
+- **Symptom:** experiment 4, run 10 of 20: `abort test: dma0chan0: FAIL not caught mid-flight:
+  status 1 residue 0 after 0 us`. Every other stage and run passed.
+- **Caught by:** ladder stage `linux`, triage bundle.
+- **Likely cause (not proven):** the BM3 race. Stage 4 boots without `-icount`, so a vCPU
+  descheduled for more than about 12 ms lets the 4 MiB copy finish before the first poll.
+- **Status:** not fixed. Options: `-icount shift=0` in stage 4, or retry a lost race as the
+  bare-metal test does.
+
+Measurement notes in the same file (not counted as bugs): `wall_s` covers different spans in
+different runners (QEMU's includes start-up); `--bench` vectors start channels with several
+writes at one instant; one experiment-2 run was discarded because the SystemC binary was rebuilt
+mid-run (for S5).

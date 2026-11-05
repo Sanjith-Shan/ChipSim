@@ -102,9 +102,10 @@ against AT and RTL, data still exact everywhere.
   rtl differences go to `timing_contended_report`. Spec 4.5 leaves interleaving open.
 - *What happens on a divergence?* A bundle with the vector, sidecar, every model's output and a
   decoded report, and `python -m harness.crosscheck.shrink` reduces it to a minimal repro.
-- *How do you know the cross-check catches anything?* `harness inject` planted six one-line
-  QEMU bugs; the last recorded run shows the cross-check caught all six about 5 s into the
-  ladder (`harness/README.md`).
+- *How do you know the cross-check catches anything?* `harness inject` plants six one-line
+  QEMU bugs. In a run where the qtest stage was tolerated (bug H7), the cross-check caught all
+  six about 5 s into the ladder. Now that qtest passes 18/18, a named qtest assertion catches
+  each one first, within 3 s (`harness/README.md`).
 
 **What I do not know.** Whether a one-cycle tolerance would survive a bus interface with
 variable register latency; I have only one RTL bus interface.
@@ -128,8 +129,9 @@ lockdep). D3 is an example only the OS run could find: `dmatest` calls
 same channel.
 
 **Follow-ups.**
-- *Did the qtest itself have a bug?* Yes, H7: it acknowledged at the set instant, which spec 4.4
-  says must not clear the bit. The test source now waits 10 ns before the ack.
+- *Did the qtest itself have a bug?* Yes, Q4/H7: `chain` and `migration` acknowledged at the set
+  instant, which spec 4.4 says must not clear the bit. Every ack now comes at least 10 ns later,
+  a new `same-instant` qtest checks set-wins directly, and the suite passes 18/18.
 - *What did smoke catch that nothing else did first?* H4: QEMU aborted at machine creation
   (duplicate QOM property), so no test could run at all; the smoke stage named it.
 - *Where does bare metal fit?* Between them: real CPU, GIC and exception path, but no OS, so
@@ -177,10 +179,11 @@ load (verify against TF-A docs).
 (its behaviour), `models` (SystemC and RTL alone), `crosscheck` (agreement across five
 models), `baremetal` (firmware plus device, no OS), `boot` (firmware plus device tree), `linux`
 (driver under Linux). The climb stops at the first failure, so "stage N failed, N-1 passed"
-names the layer. The inject experiment tests that claim: the six planted QEMU bugs were all
-caught at `crosscheck`, and the three bus-error-storm scenarios at `baremetal`, while `boot` and
-`linux` still passed with some mutants, because the driver does not exercise abort accounting
-(`harness/README.md`). On a failure, `harness.triage.collect()` writes `triage.md` (one-line
+names the layer. The inject experiment tests that claim (`harness/README.md`): each of the six
+planted QEMU bugs is caught at `qtest`, the cheapest stage that can see it, within 3 s; the three
+bus-error-storm scenarios fail at `baremetal`; and the two control scenarios (recovery firmware,
+Linux driver in fault mode) pass. In an earlier `--keep-going` run, mut-01 failed bare metal
+while `boot` and `linux` passed, because the driver does not exercise abort accounting. On a failure, `harness.triage.collect()` writes `triage.md` (one-line
 diagnosis, boot stages seen with times, every CPU's PC and LR symbolized to function and line,
 the DMA registers decoded, the last trace events decoded, the console tail), plus
 `registers.txt`, `device-regs.txt`, `qmp-status.json`, `qtree.txt`, `mtree.txt`,
@@ -214,7 +217,7 @@ thing. Our timing numbers compare models with each other and with the spec, neve
 hardware.
 
 **Follow-ups.**
-- *Then what is it worth?* It shakes out spec ambiguities (nine in `docs/BUGS.md`), driver logic,
+- *Then what is it worth?* It shakes out spec ambiguities (ten in `docs/BUGS.md`), driver logic,
   firmware sequences and test infrastructure before silicon, which is where most of our bugs
   were.
 - *How would you get closer?* Run the RTL under emulation or on an FPGA with the same software,
@@ -288,8 +291,10 @@ irq_set`, so a bit set on the same edge as a W1C survives.
   and six planted RTL mutants all caught (`rtl/tests/mutants.sh`, after fixing RTL-6).
 - *Lint findings?* RTL-1 (MULTIDRIVEN from tasks writing `*_d`), RTL-2 (false comb loop at block
   granularity), RTL-3 (async reset with synchronous SVA).
-- *Where do RTL and AT still differ?* SPEC-9: on a same-cycle tie, RTL grants channel 1 and AT
-  channel 0. The spec does not say who should win, so it stays open.
+- *Did RTL and AT ever disagree on arbitration?* Yes, SPEC-9 / S5: on a same-cycle tie the RTL
+  granted channel 1 and AT channel 0. The spec was silent; it now pins the pointer rule and
+  same-cycle competition, which matches the RTL, and AT was fixed. The contended sc-at vs rtl
+  report is now 0 ns max on both experiment-1 runs (RESULTS.md).
 
 **What I do not know.** Outstanding-transaction AXI features (IDs, out-of-order responses,
 multiple outstanding bursts): the master allows one burst at a time. I have not synthesised the
@@ -345,28 +350,42 @@ log shows is in use (`GICv3: Using split EOI/Deactivate mode`) (verify in
   was hiding drain cycles as "idle" (RTL-9), and after that fix its clock ran backwards (RTL-10).
 - *Spec change.* REGISTERS.md 5.2, and CONTRACT.md: a draining leftover burst is not idle.
 
-**Bug 2: transfers "lost" under fault injection (D3).**
-- *Symptom.* `run_dmatest.sh normal --fault desc:5` failed 3 of 4 runs: 1-3 dmatest tests on
-  channel 0 timed out after 5 s. The driver counted them neither completed nor failed, yet
-  `PERF_BYTES` exceeded the driver's byte count by exactly their lengths, so the hardware had
-  copied them.
-- *How found.* The runner's check that dmatest failures equal driver errors failed; I re-ran with
-  `-trace chipsim_dma_*` and read the trace.
-- *Root cause.* Not the driver or the model: a dmatest thread that ends with failures calls
-  `dmaengine_terminate_sync()` on its channel, which also kills the other threads' in-flight
-  transfers on that channel. Without injected failures that never happens.
-- *Fix.* Fault mode runs only one thread per channel.
-- *Spec change.* None. The same trace confirmed spec 4.4 behaviour in the driver: the chain
-  finished before `ABORT`, `ABORT` was ignored, and `terminate_all` cleared the stale `DONE`.
+**Bug 2: the round-robin tie-break (SPEC-9, S5).**
+- *Symptom.* Contended vectors are timing-free for the reference models, but sc-at and RTL both
+  model contention, so their times go to a report. After removing a multi-write effect (V-11),
+  47 of 500 seed-7 contended vectors still had sc-at and RTL more than 50 ns apart; on the
+  2000-vector seeds 7 and 11 the report maxed at 320 and 490 ns.
+- *How found.* The random cross-check's contended timing report, then shrinking to a 12-line
+  vector: channel 0 starts at 0, channel 1 is started at 80 ns, the same cycle channel 0's
+  decode ends and its first chunk read wants the bus. RTL: ch1 irq at 140 ns, `PERF_CYCLES` 32.
+  sc-at: ch1 at 200 ns, `PERF_CYCLES` 38. Starting channel 1 at 50-70 or 90-120 ns gave identical
+  results, so it was a tie at one instant.
+- *Root cause.* The spec said only "round-robin, starting from channel 0 after reset". It did
+  not say where the pointer moves or whether a START written in a cycle competes with requests
+  raised earlier in that cycle. The RTL let them compete and the pointer favoured channel 1. In
+  AT, the testbench applies a register write at T after the hardware's own activity at T (4.4),
+  so the arbiter had already granted channel 0 before channel 1's START existed.
+- *Fix.* Spec first: 5.2 now says the pointer moves to `(g + 1) mod 4` after a grant to `g`, and
+  all requests raised in one cycle compete together, including a START accepted in that cycle.
+  That is what the RTL did. AT got `DmaAt::preempt_same_instant_grant`: a same-instant request
+  with priority takes back a grant that has not used a bus cycle yet. Tests
+  `same_instant_start_competes` and `vec_at.same_instant_start`.
+- *Spec change.* REGISTERS.md 5.2 and its changelog line. Afterwards the contended sc-at vs rtl
+  report is 0 ns max on both experiment-1 runs (RESULTS.md section 1).
 
 **Follow-ups.**
-- *What did you learn?* Most hard bugs were in the time model shared by runners, not in the
-  models; and a symptom that looks like a lost interrupt can be a test-design interaction.
+- *What did you learn?* Most hard bugs were in the shared time model and the spec's silences,
+  not in a model's arithmetic. When two models disagree, the first question is whether the spec
+  says who is right.
+- *Why was the RTL right and not AT?* Neither was right until the spec said so. The pinned
+  rule matches what the RTL did; I think it is the natural reading for an arbiter that samples
+  requests on a clock edge, but it is a spec decision, not something the RTL proves. AT is the
+  model meant to track the RTL under contention, so AT changed.
 - *How do you stop the class coming back?* Regression vectors (`rtl/tests/vec/leftover.vec`), one
-  shared rule for vector timing (`active_write_runs`), and tests for each runner fix.
+  shared rule for vector timing (`active_write_runs`), and a test per fix.
 
-**What I do not know.** Whether the remaining contended sc-at vs rtl differences (SPEC-9) hide
-another class beyond the tie-break; I only shrank them to that one repro.
+**What I do not know.** Whether a larger contended set or other latencies would expose another
+AT vs RTL difference; the two experiment-1 runs used the default latencies.
 
 ---
 
@@ -374,18 +393,19 @@ another class beyond the tie-break; I only shrank them to that one repro.
 
 An honest list, in rough order:
 
-1. Re-run the full ladder and `inject --all`: the qtest fix for H7 and the dmatest QEMU-argument
-   forwarding are in the source, but no recorded run covers them, and `fault-linux` has never run.
+1. Close the two open findings from the experiments: the vector platform's initial RAM content
+   (X1, a contract gap QEMU exposes) and the stage 4 abort test's lost race (X3, likely needs
+   `-icount shift=0` or a retry, as in bare metal).
 2. Run the CI workflow; it is written but has not run.
-3. Settle SPEC-9 (round-robin tie-break) in the spec, then align AT or RTL.
-4. Close the open spec questions in `docs/BUGS.md` (sampling of source and descriptor bytes,
+3. Close the open spec questions in `docs/BUGS.md` (sampling of source and descriptor bytes,
    `DESC_IRQ_ALL` sampling, `PERF_CYCLES` off the cycle grid).
-5. Co-simulation: run the bare-metal test against the RTL or SystemC AT through a bridge from
+4. Co-simulation: run the bare-metal test against the RTL or SystemC AT through a bridge from
    QEMU, so firmware sees contention timing.
-6. Driver: hardware chaining of queued transactions with `DESC` interrupts; scatter-gather;
+5. Driver: hardware chaining of queued transactions with `DESC` interrupts; scatter-gather;
    a device-tree binding document for `chipsim,dma-1.0`.
-7. A cache and interconnect model, so cache-maintenance bugs in drivers become visible.
-8. Measured speed of each model on fixed workloads (in progress as RESULTS.md).
+6. A cache and interconnect model, so cache-maintenance bugs in drivers become visible.
+7. Make `wall_s` mean the same span in every runner (X2 notes), so speed comparisons need no
+   correction.
 
 ---
 

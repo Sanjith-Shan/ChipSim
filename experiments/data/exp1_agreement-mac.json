@@ -1,0 +1,274 @@
+{
+ "experiment": "exp1_agreement-mac",
+ "quick": false,
+ "generated_utc": "2026-12-04T20:24:40+00:00",
+ "command": "python3 -m experiments.exp1_agreement --count 10000 --seed 2026 --models spec-py,sc-lt,sc-at,rtl -j 6 --tag mac",
+ "host": {
+  "hostname": "Sanjiths-MacBook-Pro-2.local",
+  "system": "Darwin",
+  "release": "25.5.0",
+  "machine": "arm64",
+  "cpu": "Apple M3 Pro",
+  "cpus": 12,
+  "loadavg": [
+   21.06,
+   12.44,
+   9.86
+  ],
+  "python": "3.12.7"
+ },
+ "seed": 2026,
+ "count": 10000,
+ "models": [
+  "spec-py",
+  "sc-lt",
+  "sc-at",
+  "rtl"
+ ],
+ "return_codes": {
+  "gen": 0,
+  "compile": 0,
+  "coverage": 0,
+  "crosscheck": 0
+ },
+ "crosscheck_wall_s": 202.7,
+ "total_wall_s": 685.0,
+ "vector_classes": {
+  "directed": {
+   "single": 26,
+   "leftover": 1,
+   "contended": 2
+  },
+  "random": {
+   "contended": 2500,
+   "leftover": 1250,
+   "single": 6250
+  }
+ },
+ "coverage": {
+  "vectors": 10029,
+  "bins": 97,
+  "hit": 97,
+  "percent": 100.0,
+  "missing": [],
+  "missing_random_closable": []
+ },
+ "crosscheck": {
+  "command": "/Users/sanjithshanmugavel/Documents/ChipSim/harness/crosscheck/__main__.py --models spec-py,sc-lt,sc-at,rtl --vectors vectors/directed --vectors /Users/sanjithshanmugavel/chipsim-work/results/experiments/exp1-mac-s2026-n10000/random -j 6 --out /Users/sanjithshanmugavel/chipsim-work/results/experiments/exp1-mac-s2026-n10000/crosscheck",
+  "reference_model": "spec-py",
+  "vectors": 10029,
+  "vectors_contended": 2502,
+  "vectors_leftover_restart": 1251,
+  "vectors_clean": 10029,
+  "runs": 40114,
+  "runs_excluded_by_vector": 2,
+  "divergences_total": 0,
+  "divergences_by_class": {},
+  "wall_time": {
+   "spec-py": {
+    "runner_wall_s": 108.85,
+    "host_s": 713.284,
+    "failed_runs": 0
+   },
+   "sc-lt": {
+    "runner_wall_s": 4.063,
+    "host_s": 122.353,
+    "failed_runs": 0
+   },
+   "sc-at": {
+    "runner_wall_s": 6.786,
+    "host_s": 128.687,
+    "failed_runs": 0
+   },
+   "rtl": {
+    "runner_wall_s": 23.791,
+    "host_s": 126.045,
+    "failed_runs": 0
+   }
+  },
+  "timing_single_channel": {
+   "spec-py:sc-lt": {
+    "n": 257825,
+    "tolerance_ns": 0,
+    "max_abs_ns": 0,
+    "mean_abs_ns": 0.0,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.0,
+    "within_tolerance": 257825
+   },
+   "spec-py:sc-at": {
+    "n": 228246,
+    "tolerance_ns": 0,
+    "max_abs_ns": 0,
+    "mean_abs_ns": 0.0,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.0,
+    "within_tolerance": 228246
+   },
+   "spec-py:rtl": {
+    "n": 228206,
+    "tolerance_ns": 10,
+    "max_abs_ns": 10,
+    "mean_abs_ns": 0.01,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.01,
+    "within_tolerance": 228206
+   },
+   "sc-lt:sc-at": {
+    "n": 228246,
+    "tolerance_ns": 0,
+    "max_abs_ns": 0,
+    "mean_abs_ns": 0.0,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.0,
+    "within_tolerance": 228246
+   },
+   "sc-lt:rtl": {
+    "n": 228206,
+    "tolerance_ns": 10,
+    "max_abs_ns": 10,
+    "mean_abs_ns": 0.01,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.01,
+    "within_tolerance": 228206
+   },
+   "sc-at:rtl": {
+    "n": 228206,
+    "tolerance_ns": 10,
+    "max_abs_ns": 10,
+    "mean_abs_ns": 0.01,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.01,
+    "within_tolerance": 228206
+   }
+  },
+  "timing_contended_report": {
+   "sc-at:rtl": {
+    "n": 215550,
+    "tolerance_ns": 10,
+    "max_abs_ns": 0,
+    "mean_abs_ns": 0.0,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.0,
+    "within_tolerance": 215550
+   }
+  },
+  "timing_leftover_report": {
+   "sc-at:rtl": {
+    "n": 29579,
+    "tolerance_ns": 10,
+    "max_abs_ns": 10,
+    "mean_abs_ns": 0.0,
+    "p95_abs_ns": 0,
+    "mean_signed_ns": 0.0,
+    "within_tolerance": 29579
+   }
+  }
+ },
+ "divergences": [],
+ "history": [
+  {
+   "ids": [
+    "rtl.md bug 7"
+   ],
+   "class": "runner bug",
+   "model": "rtl",
+   "what": "chipsim_rtl_vec charged register-access cycles while idle: 25 of 29 directed vectors diverged"
+  },
+  {
+   "ids": [
+    "rtl.md bug 8"
+   ],
+   "class": "runner bug",
+   "model": "rtl",
+   "what": "P line values in 0x hex rejected (s5_1_latency_params)"
+  },
+  {
+   "ids": [
+    "rtl.md bug 9",
+    "systemc.md A6"
+   ],
+   "class": "runner bug",
+   "model": "rtl",
+   "what": "runner treated the engine as idle while a leftover burst drained, hiding those cycles"
+  },
+  {
+   "ids": [
+    "rtl.md bug 10"
+   ],
+   "class": "runner bug",
+   "model": "rtl",
+   "what": "reported clock went backwards after a drain (rand_leftover_s1_00022, 50 ns early)"
+  },
+  {
+   "ids": [
+    "systemc.md S4"
+   ],
+   "class": "model bug",
+   "model": "sc-at",
+   "what": "a burst granted at the abort instant was kept as a leftover burst (up to 170 ns late)"
+  },
+  {
+   "ids": [
+    "systemc.md A1",
+    "rtl.md ambiguity 5",
+    "REGISTERS.md changelog"
+   ],
+   "class": "spec ambiguity",
+   "model": "spec",
+   "what": "bus occupancy of an aborted burst; s2_2_start_gating 6830 vs 6730 ns -> spec 5.2 'Leftover bursts'"
+  },
+  {
+   "ids": [
+    "systemc.md S5",
+    "vectors.md observation 1",
+    "systemc.md A2",
+    "REGISTERS.md changelog (5.2 round-robin)"
+   ],
+   "class": "model bug",
+   "also": "exposed a spec ambiguity, resolved by pinning the 5.2 round-robin rule",
+   "model": "sc-at",
+   "what": "a START at instant T lost arbitration to a request granted earlier in T (contended report sc-at:rtl max 320 / 490 ns on seeds 7 / 11)"
+  },
+  {
+   "ids": [
+    "vectors.md bug 8"
+   ],
+   "class": "vector/generator bug",
+   "model": "vectors",
+   "what": "directed vectors restarted inside a leftover-burst window without being classified as such"
+  },
+  {
+   "ids": [
+    "vectors.md bug 10",
+    "rtl.md ambiguity 11"
+   ],
+   "class": "vector/generator bug",
+   "model": "vectors",
+   "what": "one-write-per-instant rule ignored the leftover drain: 5 of 2000 seed-7 vectors rtl-only 20-60 ns late"
+  },
+  {
+   "ids": [
+    "vectors.md bug 11"
+   ],
+   "class": "vector/generator bug",
+   "model": "vectors",
+   "what": "contended vectors started channels with several writes at one instant (sc-at vs rtl report up to 540 ns)"
+  },
+  {
+   "ids": [
+    "vectors.md bug 12"
+   ],
+   "class": "vector/generator bug",
+   "model": "vectors (spec model taint tracking)",
+   "what": "undefined bytes not propagated through later copies: 2 + 3 leftover vectors with rtl-only MR mismatches (seeds 7, 11)"
+  }
+ ],
+ "history_counts": {
+  "runner bug": 4,
+  "model bug": 2,
+  "spec ambiguity": 1,
+  "vector/generator bug": 4
+ },
+ "work_dir": "/Users/sanjithshanmugavel/chipsim-work/results/experiments/exp1-mac-s2026-n10000"
+}

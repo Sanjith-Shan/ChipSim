@@ -1,0 +1,1502 @@
+{
+ "experiment": "exp5_software",
+ "quick": false,
+ "generated_utc": "2026-12-04T21:09:11+00:00",
+ "command": "python3 -m experiments.exp5_software --boots 5",
+ "host": {
+  "hostname": "WIN-8B63OJHVLIF",
+  "system": "Linux",
+  "release": "6.6.87.2-microsoft-standard-WSL2",
+  "machine": "x86_64",
+  "cpu": "AMD Ryzen 3 4300U with Radeon Graphics",
+  "cpus": 4,
+  "loadavg": [
+   1.34,
+   1.64,
+   0.89
+  ],
+  "python": "3.12.3"
+ },
+ "dmatest": [
+  {
+   "cmd": "scripts/run_dmatest.sh normal --iterations 500 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/00-normal-500",
+   "rc": 0,
+   "host_wall_s": 31.3,
+   "variant": "normal",
+   "iterations": 500,
+   "fault": null,
+   "out": "results/experiments/exp5-20261204T130348/00-normal-500",
+   "tests": 3165,
+   "failures": 0,
+   "bytes": 36178944,
+   "kernel": "6.18.66-chipsim",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 3.7,
+   "wall_s": 12.8,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": {
+    "lines": [
+     {
+      "chan": "dma0chan0",
+      "res": "PASS",
+      "msg": "aborted at 98304 of 4194304 bytes (residue 4175872 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan1",
+      "res": "PASS",
+      "msg": "aborted at 72192 of 4194304 bytes (residue 4181376 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan2",
+      "res": "PASS",
+      "msg": "aborted at 70272 of 4194304 bytes (residue 4182784 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan3",
+      "res": "PASS",
+      "msg": "aborted at 70016 of 4194304 bytes (residue 4182784 before terminate), fresh 1048576-byte copy ok"
+     }
+    ],
+    "delta": [
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     }
+    ],
+    "aborts": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "irq_status": 0
+   },
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 1500,
+      "bytes": 12194144,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 1,
+      "transfers": 625,
+      "bytes": 5216296,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 2,
+      "transfers": 520,
+      "bytes": 9365232,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 3,
+      "transfers": 520,
+      "bytes": 9403272,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     }
+    ],
+    "perf_cycles": 10228212,
+    "perf_bytes": 36178944
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 1.1,
+     "iterations": 500,
+     "buf_size": 16384,
+     "tests": 2000,
+     "failures": 0
+    },
+    {
+     "name": "queued",
+     "wall_s": 0.8,
+     "iterations": 250,
+     "buf_size": 16384,
+     "tests": 1000,
+     "failures": 0
+    },
+    {
+     "name": "polled",
+     "wall_s": 0.5,
+     "iterations": 125,
+     "buf_size": 16384,
+     "tests": 125,
+     "failures": 0
+    },
+    {
+     "name": "large",
+     "wall_s": 0.7,
+     "iterations": 20,
+     "buf_size": 262144,
+     "tests": 40,
+     "failures": 0
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh normal --iterations 500 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/01-normal-500",
+   "rc": 0,
+   "host_wall_s": 22.3,
+   "variant": "normal",
+   "iterations": 500,
+   "fault": null,
+   "out": "results/experiments/exp5-20261204T130348/01-normal-500",
+   "tests": 3165,
+   "failures": 0,
+   "bytes": 36006584,
+   "kernel": "6.18.66-chipsim",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 3.0,
+   "wall_s": 19.0,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": {
+    "lines": [
+     {
+      "chan": "dma0chan0",
+      "res": "PASS",
+      "msg": "aborted at 228480 of 4194304 bytes (residue 4089088 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan1",
+      "res": "PASS",
+      "msg": "aborted at 164096 of 4194304 bytes (residue 4172160 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan2",
+      "res": "PASS",
+      "msg": "aborted at 80000 of 4194304 bytes (residue 4180864 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan3",
+      "res": "PASS",
+      "msg": "aborted at 364160 of 4194304 bytes (residue 4060160 before terminate), fresh 1048576-byte copy ok"
+     }
+    ],
+    "delta": [
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     }
+    ],
+    "aborts": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "irq_status": 0
+   },
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 1500,
+      "bytes": 12278856,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 1,
+      "transfers": 625,
+      "bytes": 5069408,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 2,
+      "transfers": 520,
+      "bytes": 9377936,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 3,
+      "transfers": 520,
+      "bytes": 9280384,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     }
+    ],
+    "perf_cycles": 10179426,
+    "perf_bytes": 36006584
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 1.3,
+     "iterations": 500,
+     "buf_size": 16384,
+     "tests": 2000,
+     "failures": 0
+    },
+    {
+     "name": "queued",
+     "wall_s": 0.7,
+     "iterations": 250,
+     "buf_size": 16384,
+     "tests": 1000,
+     "failures": 0
+    },
+    {
+     "name": "polled",
+     "wall_s": 0.4,
+     "iterations": 125,
+     "buf_size": 16384,
+     "tests": 125,
+     "failures": 0
+    },
+    {
+     "name": "large",
+     "wall_s": 0.5,
+     "iterations": 20,
+     "buf_size": 262144,
+     "tests": 40,
+     "failures": 0
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh normal --iterations 1000 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/02-normal-1000",
+   "rc": 0,
+   "host_wall_s": 14.6,
+   "variant": "normal",
+   "iterations": 1000,
+   "fault": null,
+   "out": "results/experiments/exp5-20261204T130348/02-normal-1000",
+   "tests": 6330,
+   "failures": 0,
+   "bytes": 72230312,
+   "kernel": "6.18.66-chipsim",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 3.1,
+   "wall_s": 11.4,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": {
+    "lines": [
+     {
+      "chan": "dma0chan0",
+      "res": "PASS",
+      "msg": "aborted at 95104 of 4194304 bytes (residue 4176512 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan1",
+      "res": "PASS",
+      "msg": "aborted at 71168 of 4194304 bytes (residue 4182912 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan2",
+      "res": "PASS",
+      "msg": "aborted at 70528 of 4194304 bytes (residue 4183168 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan3",
+      "res": "PASS",
+      "msg": "aborted at 60288 of 4194304 bytes (residue 4191488 before terminate), fresh 1048576-byte copy ok"
+     }
+    ],
+    "delta": [
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     }
+    ],
+    "aborts": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "irq_status": 0
+   },
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 3000,
+      "bytes": 24690048,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 1,
+      "transfers": 1250,
+      "bytes": 9907760,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 2,
+      "transfers": 1040,
+      "bytes": 18756096,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 3,
+      "transfers": 1040,
+      "bytes": 18876408,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     }
+    ],
+    "perf_cycles": 20419762,
+    "perf_bytes": 72230312
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 1.7,
+     "iterations": 1000,
+     "buf_size": 16384,
+     "tests": 4000,
+     "failures": 0
+    },
+    {
+     "name": "queued",
+     "wall_s": 1.0,
+     "iterations": 500,
+     "buf_size": 16384,
+     "tests": 2000,
+     "failures": 0
+    },
+    {
+     "name": "polled",
+     "wall_s": 0.4,
+     "iterations": 250,
+     "buf_size": 16384,
+     "tests": 250,
+     "failures": 0
+    },
+    {
+     "name": "large",
+     "wall_s": 0.6,
+     "iterations": 40,
+     "buf_size": 262144,
+     "tests": 80,
+     "failures": 0
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh normal --iterations 200 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/03-normal-200",
+   "rc": 0,
+   "host_wall_s": 12.6,
+   "variant": "normal",
+   "iterations": 200,
+   "fault": null,
+   "out": "results/experiments/exp5-20261204T130348/03-normal-200",
+   "tests": 1266,
+   "failures": 0,
+   "bytes": 14728520,
+   "kernel": "6.18.66-chipsim",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 3.5,
+   "wall_s": 9.4,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": {
+    "lines": [
+     {
+      "chan": "dma0chan0",
+      "res": "PASS",
+      "msg": "aborted at 157568 of 4194304 bytes (residue 4093952 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan1",
+      "res": "PASS",
+      "msg": "aborted at 73984 of 4194304 bytes (residue 4181504 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan2",
+      "res": "PASS",
+      "msg": "aborted at 74496 of 4194304 bytes (residue 4182272 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan3",
+      "res": "PASS",
+      "msg": "aborted at 64384 of 4194304 bytes (residue 4182272 before terminate), fresh 1048576-byte copy ok"
+     }
+    ],
+    "delta": [
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     }
+    ],
+    "aborts": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "irq_status": 0
+   },
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 600,
+      "bytes": 5019728,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 1,
+      "transfers": 250,
+      "bytes": 2143544,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 2,
+      "transfers": 208,
+      "bytes": 3762672,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 3,
+      "transfers": 208,
+      "bytes": 3802576,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     }
+    ],
+    "perf_cycles": 4163702,
+    "perf_bytes": 14728520
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 0.7,
+     "iterations": 200,
+     "buf_size": 16384,
+     "tests": 800,
+     "failures": 0
+    },
+    {
+     "name": "queued",
+     "wall_s": 0.5,
+     "iterations": 100,
+     "buf_size": 16384,
+     "tests": 400,
+     "failures": 0
+    },
+    {
+     "name": "polled",
+     "wall_s": 0.4,
+     "iterations": 50,
+     "buf_size": 16384,
+     "tests": 50,
+     "failures": 0
+    },
+    {
+     "name": "large",
+     "wall_s": 0.4,
+     "iterations": 8,
+     "buf_size": 262144,
+     "tests": 16,
+     "failures": 0
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh debug --iterations 200 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/04-debug-200",
+   "rc": 0,
+   "host_wall_s": 55.3,
+   "variant": "debug",
+   "iterations": 200,
+   "fault": null,
+   "out": "results/experiments/exp5-20261204T130348/04-debug-200",
+   "tests": 1266,
+   "failures": 0,
+   "bytes": 14647392,
+   "kernel": "6.18.66-chipsim-debug",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 20.0,
+   "wall_s": 50.7,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": {
+    "lines": [
+     {
+      "chan": "dma0chan0",
+      "res": "PASS",
+      "msg": "aborted at 307456 of 4194304 bytes (residue 4078720 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan1",
+      "res": "PASS",
+      "msg": "aborted at 89856 of 4194304 bytes (residue 4174336 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan2",
+      "res": "PASS",
+      "msg": "aborted at 115200 of 4194304 bytes (residue 4171392 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan3",
+      "res": "PASS",
+      "msg": "aborted at 163968 of 4194304 bytes (residue 4082048 before terminate), fresh 1048576-byte copy ok"
+     }
+    ],
+    "delta": [
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     }
+    ],
+    "aborts": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "irq_status": 0
+   },
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 600,
+      "bytes": 5001336,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 1,
+      "transfers": 250,
+      "bytes": 2102312,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 2,
+      "transfers": 208,
+      "bytes": 3752488,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 3,
+      "transfers": 208,
+      "bytes": 3791256,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     }
+    ],
+    "perf_cycles": 4140704,
+    "perf_bytes": 14647392
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 5.4,
+     "iterations": 200,
+     "buf_size": 16384,
+     "tests": 800,
+     "failures": 0
+    },
+    {
+     "name": "queued",
+     "wall_s": 3.9,
+     "iterations": 100,
+     "buf_size": 16384,
+     "tests": 400,
+     "failures": 0
+    },
+    {
+     "name": "polled",
+     "wall_s": 2.2,
+     "iterations": 50,
+     "buf_size": 16384,
+     "tests": 50,
+     "failures": 0
+    },
+    {
+     "name": "large",
+     "wall_s": 2.5,
+     "iterations": 8,
+     "buf_size": 262144,
+     "tests": 16,
+     "failures": 0
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh debug --iterations 100 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/05-debug-100",
+   "rc": 0,
+   "host_wall_s": 53.0,
+   "variant": "debug",
+   "iterations": 100,
+   "fault": null,
+   "out": "results/experiments/exp5-20261204T130348/05-debug-100",
+   "tests": 633,
+   "failures": 0,
+   "bytes": 7389064,
+   "kernel": "6.18.66-chipsim-debug",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 20.5,
+   "wall_s": 49.0,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": {
+    "lines": [
+     {
+      "chan": "dma0chan0",
+      "res": "PASS",
+      "msg": "aborted at 291840 of 4194304 bytes (residue 4090624 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan1",
+      "res": "PASS",
+      "msg": "aborted at 94592 of 4194304 bytes (residue 4172544 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan2",
+      "res": "PASS",
+      "msg": "aborted at 92288 of 4194304 bytes (residue 4173696 before terminate), fresh 1048576-byte copy ok"
+     },
+     {
+      "chan": "dma0chan3",
+      "res": "PASS",
+      "msg": "aborted at 96896 of 4194304 bytes (residue 4171136 before terminate), fresh 1048576-byte copy ok"
+     }
+    ],
+    "delta": [
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     },
+     {
+      "transfers": 1,
+      "errors": 0,
+      "aborts": 1
+     }
+    ],
+    "aborts": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "irq_status": 0
+   },
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 300,
+      "bytes": 2504384,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 1,
+      "transfers": 125,
+      "bytes": 1114696,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 2,
+      "transfers": 104,
+      "bytes": 1900736,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     },
+     {
+      "ch": 3,
+      "transfers": 104,
+      "bytes": 1869248,
+      "errors": 0,
+      "aborts": 0,
+      "last_err": 0
+     }
+    ],
+    "perf_cycles": 2088702,
+    "perf_bytes": 7389064
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 3.6,
+     "iterations": 100,
+     "buf_size": 16384,
+     "tests": 400,
+     "failures": 0
+    },
+    {
+     "name": "queued",
+     "wall_s": 2.6,
+     "iterations": 50,
+     "buf_size": 16384,
+     "tests": 200,
+     "failures": 0
+    },
+    {
+     "name": "polled",
+     "wall_s": 1.9,
+     "iterations": 25,
+     "buf_size": 16384,
+     "tests": 25,
+     "failures": 0
+    },
+    {
+     "name": "large",
+     "wall_s": 2.2,
+     "iterations": 4,
+     "buf_size": 262144,
+     "tests": 8,
+     "failures": 0
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh normal --iterations 200 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/06-normal-200-desc5 --fault desc:5",
+   "rc": 0,
+   "host_wall_s": 12.5,
+   "variant": "normal",
+   "iterations": 200,
+   "fault": {
+    "kind": "desc",
+    "rate_pct": 5
+   },
+   "out": "results/experiments/exp5-20261204T130348/06-normal-200-desc5",
+   "tests": 866,
+   "failures": 50,
+   "bytes": 10426920,
+   "kernel": "6.18.66-chipsim",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 3.1,
+   "wall_s": 9.2,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": null,
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 187,
+      "bytes": 1566136,
+      "errors": 13,
+      "aborts": 0,
+      "last_err": 1
+     },
+     {
+      "ch": 1,
+      "transfers": 241,
+      "bytes": 1980784,
+      "errors": 9,
+      "aborts": 0,
+      "last_err": 1
+     },
+     {
+      "ch": 2,
+      "transfers": 190,
+      "bytes": 3289840,
+      "errors": 18,
+      "aborts": 0,
+      "last_err": 1
+     },
+     {
+      "ch": 3,
+      "transfers": 198,
+      "bytes": 3590160,
+      "errors": 10,
+      "aborts": 0,
+      "last_err": 1
+     }
+    ],
+    "perf_cycles": 2946334,
+    "perf_bytes": 10426920
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 1.0,
+     "iterations": 200,
+     "buf_size": 16384,
+     "tests": 800,
+     "failures": 46
+    },
+    {
+     "name": "polled",
+     "wall_s": 0.4,
+     "iterations": 50,
+     "buf_size": 16384,
+     "tests": 50,
+     "failures": 3
+    },
+    {
+     "name": "large",
+     "wall_s": 0.4,
+     "iterations": 8,
+     "buf_size": 262144,
+     "tests": 16,
+     "failures": 1
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh normal --iterations 200 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/07-normal-200-src1 --fault src:1",
+   "rc": 0,
+   "host_wall_s": 25.0,
+   "variant": "normal",
+   "iterations": 200,
+   "fault": {
+    "kind": "src",
+    "rate_pct": 1
+   },
+   "out": "results/experiments/exp5-20261204T130348/07-normal-200-src1",
+   "tests": 866,
+   "failures": 392,
+   "bytes": 3027048,
+   "kernel": "6.18.66-chipsim",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 3.0,
+   "wall_s": 21.8,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": null,
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 112,
+      "bytes": 653680,
+      "errors": 88,
+      "aborts": 0,
+      "last_err": 2
+     },
+     {
+      "ch": 1,
+      "transfers": 141,
+      "bytes": 877608,
+      "errors": 109,
+      "aborts": 0,
+      "last_err": 2
+     },
+     {
+      "ch": 2,
+      "transfers": 106,
+      "bytes": 750024,
+      "errors": 102,
+      "aborts": 0,
+      "last_err": 2
+     },
+     {
+      "ch": 3,
+      "transfers": 115,
+      "bytes": 745736,
+      "errors": 93,
+      "aborts": 0,
+      "last_err": 2
+     }
+    ],
+    "perf_cycles": 1337662,
+    "perf_bytes": 4690680
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 2.4,
+     "iterations": 200,
+     "buf_size": 16384,
+     "tests": 800,
+     "failures": 348
+    },
+    {
+     "name": "polled",
+     "wall_s": 0.6,
+     "iterations": 50,
+     "buf_size": 16384,
+     "tests": 50,
+     "failures": 28
+    },
+    {
+     "name": "large",
+     "wall_s": 0.7,
+     "iterations": 8,
+     "buf_size": 262144,
+     "tests": 16,
+     "failures": 16
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh normal --iterations 200 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/08-normal-200-dst1 --fault dst:1",
+   "rc": 0,
+   "host_wall_s": 24.8,
+   "variant": "normal",
+   "iterations": 200,
+   "fault": {
+    "kind": "dst",
+    "rate_pct": 1
+   },
+   "out": "results/experiments/exp5-20261204T130348/08-normal-200-dst1",
+   "tests": 866,
+   "failures": 391,
+   "bytes": 2989592,
+   "kernel": "6.18.66-chipsim",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 2.9,
+   "wall_s": 21.5,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": null,
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 113,
+      "bytes": 695216,
+      "errors": 87,
+      "aborts": 0,
+      "last_err": 3
+     },
+     {
+      "ch": 1,
+      "transfers": 141,
+      "bytes": 864192,
+      "errors": 109,
+      "aborts": 0,
+      "last_err": 3
+     },
+     {
+      "ch": 2,
+      "transfers": 108,
+      "bytes": 711088,
+      "errors": 100,
+      "aborts": 0,
+      "last_err": 3
+     },
+     {
+      "ch": 3,
+      "transfers": 113,
+      "bytes": 719096,
+      "errors": 95,
+      "aborts": 0,
+      "last_err": 3
+     }
+    ],
+    "perf_cycles": 1349478,
+    "perf_bytes": 4707864
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 2.0,
+     "iterations": 200,
+     "buf_size": 16384,
+     "tests": 800,
+     "failures": 353
+    },
+    {
+     "name": "polled",
+     "wall_s": 0.6,
+     "iterations": 50,
+     "buf_size": 16384,
+     "tests": 50,
+     "failures": 22
+    },
+    {
+     "name": "large",
+     "wall_s": 0.8,
+     "iterations": 8,
+     "buf_size": 262144,
+     "tests": 16,
+     "failures": 16
+    }
+   ]
+  },
+  {
+   "cmd": "scripts/run_dmatest.sh debug --iterations 100 --out /home/sulla_claw/chipsim/src/results/experiments/exp5-20261204T130348/09-debug-100-desc5 --fault desc:5",
+   "rc": 0,
+   "host_wall_s": 43.7,
+   "variant": "debug",
+   "iterations": 100,
+   "fault": {
+    "kind": "desc",
+    "rate_pct": 5
+   },
+   "out": "results/experiments/exp5-20261204T130348/09-debug-100-desc5",
+   "tests": 433,
+   "failures": 21,
+   "bytes": 5169888,
+   "kernel": "6.18.66-chipsim-debug",
+   "qemu_version": "QEMU emulator version 11.1.4 (v11.1.4-dirty)",
+   "boot_s": 20.9,
+   "wall_s": 39.2,
+   "ok": true,
+   "splats": [],
+   "problems": [],
+   "abort_test": null,
+   "debugfs": {
+    "channels": [
+     {
+      "ch": 0,
+      "transfers": 94,
+      "bytes": 785624,
+      "errors": 6,
+      "aborts": 0,
+      "last_err": 1
+     },
+     {
+      "ch": 1,
+      "transfers": 121,
+      "bytes": 930928,
+      "errors": 4,
+      "aborts": 0,
+      "last_err": 1
+     },
+     {
+      "ch": 2,
+      "transfers": 99,
+      "bytes": 1893896,
+      "errors": 5,
+      "aborts": 0,
+      "last_err": 1
+     },
+     {
+      "ch": 3,
+      "transfers": 98,
+      "bytes": 1559440,
+      "errors": 6,
+      "aborts": 0,
+      "last_err": 1
+     }
+    ],
+    "perf_cycles": 1461014,
+    "perf_bytes": 5169888
+   },
+   "channels": [
+    "dma0chan0",
+    "dma0chan1",
+    "dma0chan2",
+    "dma0chan3"
+   ],
+   "passes": [
+    {
+     "name": "concurrent",
+     "wall_s": 4.7,
+     "iterations": 100,
+     "buf_size": 16384,
+     "tests": 400,
+     "failures": 18
+    },
+    {
+     "name": "polled",
+     "wall_s": 2.0,
+     "iterations": 25,
+     "buf_size": 16384,
+     "tests": 25,
+     "failures": 2
+    },
+    {
+     "name": "large",
+     "wall_s": 2.2,
+     "iterations": 4,
+     "buf_size": 262144,
+     "tests": 8,
+     "failures": 1
+    }
+   ]
+  }
+ ],
+ "boot": {
+  "clock": "host monotonic ms since stamp_log.py started scripts/run_boot.sh (not guest time)",
+  "boots_requested": 5,
+  "logs": [
+   "results/experiments/exp5-20261204T130348/boot-linux-1.log",
+   "results/experiments/exp5-20261204T130348/boot-linux-2.log",
+   "results/experiments/exp5-20261204T130348/boot-linux-3.log",
+   "results/experiments/exp5-20261204T130348/boot-linux-4.log",
+   "results/experiments/exp5-20261204T130348/boot-linux-5.log"
+  ],
+  "failed": [],
+  "stages": [
+   {
+    "stage": "QEMU start -> first BL1 output",
+    "el": "-",
+    "start_ms": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "start_ms_median": 0.0,
+    "duration_ms": [
+     117.4,
+     103.3,
+     102.8,
+     101.8,
+     101.2
+    ],
+    "duration_ms_median": 102.8,
+    "duration_ms_min": 101.2,
+    "duration_ms_max": 117.4
+   },
+   {
+    "stage": "TF-A BL1 (boot ROM)",
+    "el": "EL3",
+    "start_ms": [
+     117.4,
+     103.3,
+     102.8,
+     101.8,
+     101.2
+    ],
+    "start_ms_median": 102.8,
+    "duration_ms": [
+     6.0,
+     5.8,
+     6.2,
+     5.9,
+     6.1
+    ],
+    "duration_ms_median": 6.0,
+    "duration_ms_min": 5.8,
+    "duration_ms_max": 6.2
+   },
+   {
+    "stage": "TF-A BL2 (trusted boot firmware)",
+    "el": "S-EL1",
+    "start_ms": [
+     123.4,
+     109.1,
+     108.9,
+     107.7,
+     107.3
+    ],
+    "start_ms_median": 108.9,
+    "duration_ms": [
+     21.5,
+     21.7,
+     22.1,
+     21.8,
+     21.7
+    ],
+    "duration_ms_median": 21.7,
+    "duration_ms_min": 21.5,
+    "duration_ms_max": 22.1
+   },
+   {
+    "stage": "TF-A BL31 (EL3 runtime) init",
+    "el": "EL3",
+    "start_ms": [
+     145.0,
+     130.9,
+     131.1,
+     129.5,
+     129.0
+    ],
+    "start_ms_median": 130.9,
+    "duration_ms": [
+     15.1,
+     15.1,
+     15.3,
+     15.5,
+     16.4
+    ],
+    "duration_ms_median": 15.3,
+    "duration_ms_min": 15.1,
+    "duration_ms_max": 16.4
+   },
+   {
+    "stage": "U-Boot proper (BL33) to bootcmd",
+    "el": "EL2",
+    "start_ms": [
+     160.0,
+     146.0,
+     146.4,
+     145.0,
+     145.4
+    ],
+    "start_ms_median": 146.0,
+    "duration_ms": [
+     248.5,
+     296.0,
+     288.1,
+     283.8,
+     269.3
+    ],
+    "duration_ms_median": 283.8,
+    "duration_ms_min": 248.5,
+    "duration_ms_max": 296.0
+   },
+   {
+    "stage": "U-Boot script + booti (load, FDT fixup)",
+    "el": "EL2",
+    "start_ms": [
+     408.6,
+     442.0,
+     434.5,
+     428.8,
+     414.6
+    ],
+    "start_ms_median": 428.8,
+    "duration_ms": [
+     79.9,
+     85.6,
+     82.8,
+     84.0,
+     80.8
+    ],
+    "duration_ms_median": 82.8,
+    "duration_ms_min": 79.9,
+    "duration_ms_max": 85.6
+   },
+   {
+    "stage": "Linux kernel init",
+    "el": "EL2 entry, runs EL1",
+    "start_ms": [
+     488.5,
+     527.6,
+     517.3,
+     512.8,
+     495.4
+    ],
+    "start_ms_median": 512.8,
+    "duration_ms": [
+     1007.2,
+     1067.0,
+     1081.4,
+     1033.2,
+     1013.5
+    ],
+    "duration_ms_median": 1033.2,
+    "duration_ms_min": 1007.2,
+    "duration_ms_max": 1081.4
+   },
+   {
+    "stage": "Userspace: BusyBox init + rcS",
+    "el": "EL0",
+    "start_ms": [
+     1495.7,
+     1594.6,
+     1598.6,
+     1546.0,
+     1508.9
+    ],
+    "start_ms_median": 1546.0,
+    "duration_ms": [
+     1166.6,
+     1226.1,
+     1189.0,
+     1186.0,
+     1168.1
+    ],
+    "duration_ms_median": 1186.0,
+    "duration_ms_min": 1166.6,
+    "duration_ms_max": 1226.1
+   },
+   {
+    "stage": "Shell prompt reached",
+    "el": "EL0",
+    "start_ms": [
+     2662.3,
+     2820.7,
+     2787.6,
+     2732.0,
+     2677.0
+    ],
+    "start_ms_median": 2732.0,
+    "duration_ms": [],
+    "duration_ms_median": null,
+    "duration_ms_min": null,
+    "duration_ms_max": null
+   }
+  ],
+  "timeline_markdown": "| Stage | EL | starts at (ms, median) | duration (ms, median) | durations per run (ms) |\n|---|---|---|---|---|\n| QEMU start -> first BL1 output | - | 0 | 103 | 117, 103, 103, 102, 101 |\n| TF-A BL1 (boot ROM) | EL3 | 103 | 6 | 6, 6, 6, 6, 6 |\n| TF-A BL2 (trusted boot firmware) | S-EL1 | 109 | 22 | 22, 22, 22, 22, 22 |\n| TF-A BL31 (EL3 runtime) init | EL3 | 131 | 15 | 15, 15, 15, 15, 16 |\n| U-Boot proper (BL33) to bootcmd | EL2 | 146 | 284 | 249, 296, 288, 284, 269 |\n| U-Boot script + booti (load, FDT fixup) | EL2 | 429 | 83 | 80, 86, 83, 84, 81 |\n| Linux kernel init | EL2 entry, runs EL1 | 513 | 1033 | 1007, 1067, 1081, 1033, 1013 |\n| Userspace: BusyBox init + rcS | EL0 | 1546 | 1186 | 1167, 1226, 1189, 1186, 1168 |\n| Shell prompt reached | EL0 | 2732 | - | - |\n\nTotal, QEMU start to shell: 2732 ms (median of 5 runs: 2662, 2821, 2788, 2732, 2677)\n"
+ },
+ "out_dir": "results/experiments/exp5-20261204T130348"
+}

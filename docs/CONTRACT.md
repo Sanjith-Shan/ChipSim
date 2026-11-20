@@ -101,6 +101,8 @@ while it drains count. The cycle on which a `START` write is accepted is vector 
 
 Vector rules (the compiler enforces what it can, the generator enforces all):
 - Memory ops touch only vector-platform RAM (`0x4000_0000`, 128 MiB).
+- Vector-platform RAM reads as zero at the start of every vector. A runner whose platform
+  preloads RAM (QEMU `virt` places its device tree at the base of RAM) must clear it first.
 - `MR` is only issued when the result is defined by the spec (REGISTERS.md 4.5). In particular,
   never over the destination of a chunk that was in flight at an abort or reset.
 - Vectors end idle: every channel not `BUSY`.

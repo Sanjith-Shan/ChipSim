@@ -42,6 +42,18 @@ Area: `qemu/` (device model `chipsim-dma`, qtest suite, `run_vec.py`) and `scrip
 - **Fix:** every ack now happens at least 10 ns after the set instant (`ADV 10` in the
   vectors); `/aarch64/chipsim-dma/same-instant` tests set-wins directly.
 
+### Q5. Vector runner: RAM not zero at start (the `virt` device tree at 0x4000_0000)
+- **Symptom:** 2 of 2500 random vectors diverged on qemu only, memory only: `MR` of bytes no
+  op had written returned DTB contents (`d00dfeed...`, `virtio,mm...`) instead of zeros
+  (`docs/bugs/experiments.md` X1).
+- **Caught by:** the random cross-check (experiment 1, seed 2027).
+- **Root cause:** `virt` writes its generated device tree at the RAM base even under
+  `-accel qtest` with no kernel; `run_vec.py` did not clear it. CONTRACT.md now requires zeroed RAM.
+- **Fix:** before the first op, `run_vec.py` memsets the first 2 MiB of RAM (the DTB buffer is
+  at most 1 MiB, `FDT_MAX_SIZE`) with one qtest command. `run_vec.py --check-ram` verifies all
+  128 MiB read zero (passes); `qemu/tests/ram_zero.vec` checks it on every run. Both X1
+  vectors now agree with spec-py (`harness.crosscheck --models spec-py,qemu`: 2 clean).
+
 ## Spec ambiguities (REGISTERS.md 1.0 / CONTRACT.md) and the reading the QEMU model takes
 
 1. **When is `BURST` sampled?** (Resolved by the coordinator's 1.0 clarification: at the

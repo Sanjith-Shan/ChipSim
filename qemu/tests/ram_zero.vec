@@ -1,0 +1,9 @@
+# Vector-platform RAM reads as zero at the start (CONTRACT.md). QEMU's virt
+# board puts its device tree at the RAM base; run_vec.py must clear it.
+MR 0x40000000 0x40      # RAM base, where virt writes the DTB
+MR 0x40001000 0x40      # DTB strings block
+MR 0x40000ff8 0x11      # docs/bugs/experiments.md X1, rand_single_s2027_01345
+MR 0x40100000 0x10
+MR 0x47ffffc0 0x40      # last 64 bytes of RAM
+MR 0x40000000 0x10000   # first 64 KiB, by hash
+END

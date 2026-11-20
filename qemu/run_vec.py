@@ -34,6 +34,12 @@ import tempfile
 import time
 
 DMA_BASE = 0x0B000000
+RAM_BASE = 0x40000000
+RAM_SIZE = 128 << 20
+# What virt preloads into RAM with no -kernel: only its device tree, at the
+# RAM base. The DTB buffer is at most 1 MiB (QEMU's FDT_MAX_SIZE); clearing
+# 2 MiB covers it with margin. `--check-ram` proves the rest is zero.
+PRELOAD_SIZE = 2 << 20
 DEV_PATH = "/machine/chipsim-dma0"
 NUM_CH = 4
 PARAMS = {"lat_rd": 2, "lat_wr": 2}
@@ -269,6 +275,12 @@ class Runner:
                 return i + 1
         raise VecError("vector has no END")
 
+    def check_ram_zero(self):
+        zero = bytes(B64_CHUNK)
+        for off in range(0, RAM_SIZE, B64_CHUNK):
+            if self.mem_read(RAM_BASE + off, B64_CHUNK) != zero:
+                raise VecError(f"RAM not zero at {RAM_BASE + off:#x} after clearing")
+
     def mem_write(self, addr, data):
         for off in range(0, len(data), B64_CHUNK):
             part = data[off:off + B64_CHUNK]
@@ -288,6 +300,8 @@ def main():
     ap.add_argument("--vec", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--param", action="append", default=[], metavar="NAME=VALUE")
+    ap.add_argument("--check-ram", action="store_true",
+                    help="self-test: verify all of RAM reads as zero before the first op")
     ap.add_argument("--qemu", default=default_qemu(),
                     help="qemu-system-aarch64 (default: $CHIPSIM_WORK/out/qemu/bin)")
     args = ap.parse_args()
@@ -308,6 +322,11 @@ def main():
                 r = Runner(qemu, out)
                 r.emit(k="hdr", model="qemu", spec="1.0", params=params)
                 qemu.cmd(f"irq_intercept_out {DEV_PATH} sysbus-irq")
+                # CONTRACT: vector RAM reads as zero at the start. Without a
+                # kernel, virt still writes its device tree at the RAM base.
+                qemu.cmd(f"memset {RAM_BASE:#x} {PRELOAD_SIZE:#x} 0")
+                if args.check_ram:
+                    r.check_ram_zero()
                 count = r.run(ops)
                 r.emit(k="end", t=r.now, wall_s=round(time.monotonic() - wall0, 3),
                        ops=count)

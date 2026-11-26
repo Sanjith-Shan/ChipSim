@@ -83,3 +83,25 @@ Area: `driver/` (the `chipsim-dma` dmaengine driver and its test tooling),
 - **Root cause:** `CHIPSIM-BOOT-OK (\S+)` matched as soon as part of the line had arrived on
   the console; pexpect returns the shortest match available in the buffer at that moment.
 - **Fix:** the pattern requires the end of the line (`CHIPSIM-BOOT-OK (\S+)\r*\n`).
+
+## D7. Abort test failed when its copy finished before the test looked (flaky on a loaded host)
+
+- **Symptom:** ladder stage 4 failed in 1 of 20 consecutive runs. The abort test reported
+  `not caught mid-flight` on one channel: its 4 MiB copy (11.8 ms of guest time) was already
+  `DMA_COMPLETE` at the first `tx_status` poll. Logged as X3 in `docs/bugs/experiments.md`.
+- **Caught by:** the ladder-reliability experiment (20 consecutive ladder runs).
+- **Root cause:** stage 4 runs QEMU without `-icount`, so guest time follows the host clock,
+  including while the vCPU thread is descheduled. On a loaded host the vCPU can stall longer
+  than the whole copy. Such an attempt shows nothing about the driver, either way. The test
+  treated it as a failure. It also had no way to tell "the chain finished just before the
+  `ABORT`" (legal, spec 4.4) apart from a broken abort.
+- **Fix:**
+  - An attempt where the copy completed before `terminate` is INCONCLUSIVE: complete at the
+    first poll, or a destination fully copied.
+  - It is retried with a longer copy: 8 MiB (23.6 ms of guest time), then the 12 MiB cap
+    (35.4 ms), at most 4 attempts.
+  - The buffers moved from `alloc_pages` (4 MiB max) to `dma_alloc_coherent` (CMA, 32 MiB).
+  - Attempts and inconclusive counts are on each PASS/FAIL line and in `summary.json`.
+  - It is a FAIL only if every attempt was inconclusive (message "inconclusive: ...") or a
+    real check fails.
+  - The counter check allows one extra transfer per inconclusive attempt.

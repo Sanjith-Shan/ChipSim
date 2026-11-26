@@ -266,6 +266,9 @@ class Run:
         self.must(con, f"insmod /lib/modules/$(uname -r)/extra/{ABORT_TEST}.ko", timeout=300)
         _, out = con.sh(f"dmesg | grep '{ABORT_TEST.replace('-', '_')}: '")
         lines = [m.groupdict() for m in ABORT_RE.finditer(out)]
+        for ln in lines:
+            m = re.search(r"attempts=(\d+) inconclusive=(\d+)", ln["msg"])
+            ln["attempts"], ln["inconclusive"] = (int(m[1]), int(m[2])) if m else (None, None)
         after = self.stats(con)["channels"]
         regs = self.must(con, f"cat /sys/kernel/debug/{MODULE}/{r['device']}/regs")
         m = re.search(r"IRQ_STATUS = (0x[0-9a-f]+)", regs)
@@ -276,13 +279,20 @@ class Run:
                  for a, b in zip(after, before)]
         r["abort_test"] = {"lines": lines, "delta": delta,
                            "aborts": [c["aborts"] for c in after],
+                           "attempts": sum(ln["attempts"] or 0 for ln in lines),
+                           "inconclusive": sum(ln["inconclusive"] or 0 for ln in lines),
                            "irq_status": irq_status}
         self.check(len(lines) == 4, f"abort test: {len(lines)} result lines, want 4")
         for ln in lines:
             self.check(ln["res"] == "PASS", f"abort test: {ln['chan']}: {ln['res']} {ln['msg']}")
+        # An inconclusive attempt (copy finished before terminate) may or may not have been
+        # counted as a transfer, depending on whether its DONE irq beat terminate_all.
+        incon = {ln["chan"]: ln["inconclusive"] or 0 for ln in lines}
         for ch, d in enumerate(delta):
-            self.check(d == {"transfers": 1, "errors": 0, "aborts": 1},
-                       f"abort test: ch{ch} counter change {d}, want 1 transfer, 1 abort")
+            extra = incon.get(r["channels"][ch], 0) if ch < len(r["channels"]) else 0
+            self.check(d["aborts"] == 1 and d["errors"] == 0 and 1 <= d["transfers"] <= 1 + extra,
+                       f"abort test: ch{ch} counter change {d}, want 1 abort, no error, "
+                       f"1..{1 + extra} transfers")
         self.check(irq_status == 0, f"abort test: IRQ_STATUS {irq_status} after the test")
 
     @staticmethod

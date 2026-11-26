@@ -3,18 +3,17 @@
  * Abort test for the chipsim-dma dmaengine driver (ChipSim virtual platform).
  *
  * dmatest never terminates a transfer the hardware is still copying. This
- * module does, once per channel, through the public dmaengine API only:
+ * module does, per channel, through the public dmaengine API only:
  *
- *  1. Submit one 4 MiB DMA_MEMCPY. With 16-beat (128-byte) chunks of
- *     LAT_RD + LAT_WR + 2 * 16 = 36 cycles each, it takes 32768 * 36 cycles
- *     = 11.8 ms of guest time (REGISTERS.md 5.1), far longer than the test
- *     needs to catch it mid-flight.
+ *  1. Submit one long DMA_MEMCPY. With 16-beat (128-byte) chunks of
+ *     LAT_RD + LAT_WR + 2 * 16 = 36 cycles each (REGISTERS.md 5.1), 8 MiB
+ *     takes 23.6 ms and 12 MiB 35.4 ms of guest time.
  *  2. Poll tx_status until the residue drops below len (copying has begun);
  *     that residue must satisfy 0 < residue < len.
  *  3. dmaengine_terminate_sync() while it runs.
  *  4. The completion callback must not report success (with virt-dma it is
  *     not called at all), and tx_status must not say DMA_COMPLETE.
- *  5. Destination: src and dst are page aligned, so every chunk boundary is a
+ *  5. Destination: both buffers are page aligned, so every chunk boundary is a
  *     multiple of 128 bytes. dst is prefilled with ~src, so the first byte
  *     that differs from src locates the abort boundary D = round_down(i, 128)
  *     (spec 4.3: chunks before the abort are written; the in-flight chunk
@@ -24,9 +23,20 @@
  *  6. The channel then completes a fresh 1 MiB memcpy with correct data, so
  *     no stale error or IRQ_STATUS bit survived the abort.
  *
- * The driver's debugfs counters (aborts, transfers) and IRQ_STATUS are
- * checked from user space by scripts/run_dmatest.sh. One line per channel:
- *   chipsim-dma-abort-test: <chan>: PASS|FAIL ...
+ * Without -icount, QEMU's guest clock keeps running while the vCPU thread is
+ * descheduled, so on a loaded host the whole copy can finish before the test
+ * gets to look at it. Such an attempt (copy complete at the first poll, or
+ * finished before the ABORT write landed, which spec 4.4 then ignores) proves
+ * nothing either way: it is INCONCLUSIVE and retried with a longer copy,
+ * 8 MiB then 12 MiB, up to ABORT_ATTEMPTS attempts. 12 MiB is the cap: the
+ * buffers are dma_alloc_coherent() (physically contiguous, so CMA, 32 MiB in
+ * the ChipSim kernels), and two 16 MiB buffers would need all of it. Still
+ * inconclusive after the last attempt is a FAIL saying so.
+ *
+ * The driver's debugfs counters and IRQ_STATUS are checked from user space by
+ * scripts/run_dmatest.sh. One line per channel:
+ *   chipsim_dma_abort_test: <chan>: PASS ... attempts=<n> inconclusive=<m> ...
+ *   chipsim_dma_abort_test: <chan>: FAIL <why> attempts=<n> inconclusive=<m>
  */
 
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
@@ -36,25 +46,33 @@
 #include <linux/device.h>
 #include <linux/dma-mapping.h>
 #include <linux/dmaengine.h>
-#include <linux/gfp.h>
 #include <linux/module.h>
 #include <linux/sizes.h>
-#include <linux/slab.h>
+#include <linux/string.h>
 
 #include "chipsim_dma_regs.h"
 
-#define ABORT_LEN	SZ_4M
+#define ABORT_LEN_FIRST	SZ_8M
+#define ABORT_LEN_CAP	(12 * SZ_1M)
+#define ABORT_ATTEMPTS	4
 #define FRESH_LEN	SZ_1M
 /* Largest chunk: BURST = 4 (the driver programs CAPS.MAX_BURST) -> 16 beats. */
 #define CHUNK_MAX	(CSDMA_BUS_BYTES << CSDMA_MAX_BURST_LOG2)
 #define START_POLL_US	100000
 
-static_assert(ABORT_LEN <= (PAGE_SIZE << MAX_PAGE_ORDER));
+enum attempt_result { ATTEMPT_PASS, ATTEMPT_INCONCLUSIVE, ATTEMPT_FAIL };
 
 struct abort_ctx {
 	struct completion done;
 	bool called;
 	enum dmaengine_tx_result result;
+};
+
+struct abort_bufs {
+	struct device *dev;
+	u8 *src, *dst;
+	dma_addr_t src_dma, dst_dma;
+	size_t size;
 };
 
 static void abort_test_cb(void *param, const struct dmaengine_result *res)
@@ -80,12 +98,13 @@ static u8 pattern(size_t i, unsigned int ch)
 }
 
 /* Submit dst <- src (len bytes); returns the cookie or a negative errno. */
-static dma_cookie_t submit(struct dma_chan *chan, dma_addr_t dst, dma_addr_t src,
-			   size_t len, struct abort_ctx *ctx)
+static dma_cookie_t submit(struct dma_chan *chan, struct abort_bufs *b, size_t len,
+			   struct abort_ctx *ctx)
 {
 	struct dma_async_tx_descriptor *tx;
 
-	tx = dmaengine_prep_dma_memcpy(chan, dst, src, len, DMA_PREP_INTERRUPT);
+	tx = dmaengine_prep_dma_memcpy(chan, b->dst_dma, b->src_dma, len,
+				       DMA_PREP_INTERRUPT);
 	if (!tx)
 		return -EIO;
 	init_completion(&ctx->done);
@@ -95,154 +114,187 @@ static dma_cookie_t submit(struct dma_chan *chan, dma_addr_t dst, dma_addr_t src
 	return dmaengine_submit(tx);
 }
 
-/* Returns 0 on PASS; on FAIL fills @why. Logs the result line itself. */
-static int test_channel(unsigned int ch)
+/* Coherent, physically contiguous buffers: the largest size up to the cap that fits. */
+static int alloc_bufs(struct abort_bufs *b, struct device *dev)
 {
-	unsigned int order = get_order(ABORT_LEN);
+	size_t size;
+
+	b->dev = dev;
+	for (size = ABORT_LEN_CAP; size >= SZ_4M; size -= SZ_4M) {
+		b->src = dma_alloc_coherent(dev, size, &b->src_dma, GFP_KERNEL);
+		b->dst = b->src ? dma_alloc_coherent(dev, size, &b->dst_dma, GFP_KERNEL) : NULL;
+		if (b->dst) {
+			b->size = size;
+			return 0;
+		}
+		if (b->src)
+			dma_free_coherent(dev, size, b->src, b->src_dma);
+	}
+	return -ENOMEM;
+}
+
+static void free_bufs(struct abort_bufs *b)
+{
+	dma_free_coherent(b->dev, b->size, b->dst, b->dst_dma);
+	dma_free_coherent(b->dev, b->size, b->src, b->src_dma);
+}
+
+/* One abort attempt of @len bytes. On PASS sets *@boundary and *@residue. */
+static enum attempt_result abort_once(struct dma_chan *chan, unsigned int ch,
+				      struct abort_bufs *b, size_t len, size_t *boundary,
+				      u32 *residue, char *why, size_t whylen)
+{
+	enum dma_status status = DMA_ERROR;
 	struct dma_tx_state state = { };
 	struct abort_ctx ctx = { };
-	dma_addr_t src_dma = DMA_MAPPING_ERROR, dst_dma = DMA_MAPPING_ERROR;
-	struct page *src_pg = NULL, *dst_pg = NULL;
-	enum dma_status status = DMA_ERROR;
-	char why[160] = "";
-	struct dma_chan *chan;
-	struct device *dev;
-	dma_cap_mask_t mask;
 	dma_cookie_t cookie;
-	size_t i, d = 0;
-	u32 residue = 0;
-	u8 *src, *dst;
+	size_t i, d;
 	int waited;
+
+	for (i = 0; i < len; i++) {
+		b->src[i] = pattern(i, ch);
+		b->dst[i] = ~b->src[i];
+	}
+
+	/* 1-3: start the copy, wait until it is moving, terminate it. */
+	cookie = submit(chan, b, len, &ctx);
+	if (cookie < 0) {
+		snprintf(why, whylen, "prep/submit failed (%d)", cookie);
+		return ATTEMPT_FAIL;
+	}
+	dma_async_issue_pending(chan);
+	for (waited = 0; waited < START_POLL_US; waited += 2) {
+		status = dmaengine_tx_status(chan, cookie, &state);
+		if (status != DMA_IN_PROGRESS || state.residue < len)
+			break;
+		udelay(2);
+	}
+	*residue = state.residue;
+	dmaengine_terminate_sync(chan);
+
+	if (status == DMA_COMPLETE ||
+	    (status == DMA_IN_PROGRESS && *residue == 0))
+		return ATTEMPT_INCONCLUSIVE;	/* finished before the first look */
+	if (status != DMA_IN_PROGRESS || *residue >= len) {
+		snprintf(why, whylen, "copy never started: status %d residue %u after %d us",
+			 status, *residue, waited);
+		return ATTEMPT_FAIL;
+	}
+
+	/* 5 first: the data tell whether the ABORT landed before the end. */
+	for (i = 0; i < len && b->dst[i] == b->src[i]; i++)
+		;
+	if (i == len)
+		return ATTEMPT_INCONCLUSIVE;	/* chain finished first; ABORT ignored */
+
+	/* 4: no success reported, cookie not complete. */
+	if (ctx.called && ctx.result == DMA_TRANS_NOERROR) {
+		snprintf(why, whylen, "callback reported success for the aborted copy");
+		return ATTEMPT_FAIL;
+	}
+	if (dmaengine_tx_status(chan, cookie, NULL) == DMA_COMPLETE) {
+		snprintf(why, whylen, "tx_status says DMA_COMPLETE after abort");
+		return ATTEMPT_FAIL;
+	}
+
+	d = round_down(i, CHUNK_MAX);
+	if (d == 0) {
+		snprintf(why, whylen, "abort boundary %zu: nothing copied", i);
+		return ATTEMPT_FAIL;
+	}
+	if (d < len - *residue) {
+		snprintf(why, whylen,
+			 "boundary %zu below progress %zu seen before the abort: bytes lost",
+			 d, len - *residue);
+		return ATTEMPT_FAIL;
+	}
+	for (i = d + CHUNK_MAX; i < len; i++) {
+		if (b->dst[i] != (u8)~b->src[i]) {
+			snprintf(why, whylen,
+				 "byte %zu beyond the in-flight chunk [%zu, %zu) was written",
+				 i, d, d + CHUNK_MAX);
+			return ATTEMPT_FAIL;
+		}
+	}
+	*boundary = d;
+	return ATTEMPT_PASS;
+}
+
+/* 6: the channel still works: fresh copy into a cleared buffer. */
+static bool fresh_copy(struct dma_chan *chan, struct abort_bufs *b, char *why, size_t whylen)
+{
+	struct abort_ctx ctx = { };
+	dma_cookie_t cookie;
+
+	memset(b->dst, 0, FRESH_LEN);
+	cookie = submit(chan, b, FRESH_LEN, &ctx);
+	if (cookie < 0) {
+		snprintf(why, whylen, "fresh copy: prep/submit failed (%d)", cookie);
+		return false;
+	}
+	dma_async_issue_pending(chan);
+	if (!wait_for_completion_timeout(&ctx.done, msecs_to_jiffies(2000))) {
+		dmaengine_terminate_sync(chan);
+		snprintf(why, whylen, "fresh copy: no completion in 2 s");
+		return false;
+	}
+	if (ctx.result != DMA_TRANS_NOERROR ||
+	    dmaengine_tx_status(chan, cookie, NULL) != DMA_COMPLETE) {
+		snprintf(why, whylen, "fresh copy: completed with result %d", ctx.result);
+		return false;
+	}
+	if (memcmp(b->dst, b->src, FRESH_LEN)) {
+		snprintf(why, whylen, "fresh copy: data mismatch");
+		return false;
+	}
+	return true;
+}
+
+static int test_channel(unsigned int ch)
+{
+	enum attempt_result res = ATTEMPT_FAIL;
+	struct abort_bufs b = { };
+	unsigned int attempt = 0;
+	size_t len = 0, d = 0;
+	struct dma_chan *chan;
+	dma_cap_mask_t mask;
+	char why[160] = "";
+	u32 residue = 0;
 
 	dma_cap_zero(mask);
 	dma_cap_set(DMA_MEMCPY, mask);
 	chan = dma_request_channel(mask, chipsim_filter, (void *)(uintptr_t)ch);
 	if (!chan) {
-		pr_info("ch%u: FAIL cannot request channel\n", ch);
+		pr_info("ch%u: FAIL cannot request channel attempts=0 inconclusive=0\n", ch);
 		return -ENODEV;
 	}
-	dev = chan->device->dev;
-
-	src_pg = alloc_pages(GFP_KERNEL, order);
-	dst_pg = alloc_pages(GFP_KERNEL, order);
-	if (!src_pg || !dst_pg) {
-		snprintf(why, sizeof(why), "cannot allocate 2 x %u bytes", ABORT_LEN);
-		goto out;
-	}
-	src = page_address(src_pg);
-	dst = page_address(dst_pg);
-	for (i = 0; i < ABORT_LEN; i++) {
-		src[i] = pattern(i, ch);
-		dst[i] = ~src[i];
+	if (alloc_bufs(&b, chan->device->dev)) {
+		snprintf(why, sizeof(why), "cannot allocate 2 x %u coherent bytes", SZ_4M);
+		goto out_release;
 	}
 
-	src_dma = dma_map_page(dev, src_pg, 0, ABORT_LEN, DMA_TO_DEVICE);
-	dst_dma = dma_map_page(dev, dst_pg, 0, ABORT_LEN, DMA_BIDIRECTIONAL);
-	if (dma_mapping_error(dev, src_dma) || dma_mapping_error(dev, dst_dma)) {
-		snprintf(why, sizeof(why), "dma_map_page failed");
-		goto out;
-	}
-
-	/* 1-3: start a long copy, wait until it is moving, terminate it. */
-	cookie = submit(chan, dst_dma, src_dma, ABORT_LEN, &ctx);
-	if (cookie < 0) {
-		snprintf(why, sizeof(why), "prep/submit failed (%d)", cookie);
-		goto out;
-	}
-	dma_async_issue_pending(chan);
-	for (waited = 0; waited < START_POLL_US; waited += 2) {
-		status = dmaengine_tx_status(chan, cookie, &state);
-		residue = state.residue;
-		if (status != DMA_IN_PROGRESS || residue < ABORT_LEN)
+	while (attempt < ABORT_ATTEMPTS) {
+		len = min_t(size_t, (size_t)ABORT_LEN_FIRST << attempt, b.size);
+		attempt++;
+		res = abort_once(chan, ch, &b, len, &d, &residue, why, sizeof(why));
+		if (res != ATTEMPT_INCONCLUSIVE)
 			break;
-		udelay(2);
 	}
-	dmaengine_terminate_sync(chan);
-
-	if (status != DMA_IN_PROGRESS || residue == 0 || residue >= ABORT_LEN) {
+	if (res == ATTEMPT_INCONCLUSIVE)
 		snprintf(why, sizeof(why),
-			 "not caught mid-flight: status %d residue %u after %d us",
-			 status, residue, waited);
-		goto out;
-	}
+			 "inconclusive: copy finished before terminate in all %u attempts (last %zu bytes)",
+			 attempt, len);
+	else if (res == ATTEMPT_PASS)
+		fresh_copy(chan, &b, why, sizeof(why));
+	free_bufs(&b);
 
-	/* 4: no success reported, cookie not complete. */
-	if (ctx.called && ctx.result == DMA_TRANS_NOERROR) {
-		snprintf(why, sizeof(why), "callback reported success for the aborted copy");
-		goto out;
-	}
-	status = dmaengine_tx_status(chan, cookie, NULL);
-	if (status == DMA_COMPLETE) {
-		snprintf(why, sizeof(why), "tx_status says DMA_COMPLETE after abort");
-		goto out;
-	}
-
-	/* 5: destination contents around the abort boundary. */
-	dma_sync_single_for_cpu(dev, dst_dma, ABORT_LEN, DMA_BIDIRECTIONAL);
-	for (i = 0; i < ABORT_LEN && dst[i] == src[i]; i++)
-		;
-	d = round_down(i, CHUNK_MAX);
-	if (d == 0 || i == ABORT_LEN) {
-		snprintf(why, sizeof(why), "abort boundary %zu not inside (0, %u)", i,
-			 ABORT_LEN);
-		goto out;
-	}
-	if (d < ABORT_LEN - residue) {
-		snprintf(why, sizeof(why),
-			 "boundary %zu below progress %u seen before the abort: bytes lost",
-			 d, ABORT_LEN - residue);
-		goto out;
-	}
-	for (i = d + CHUNK_MAX; i < ABORT_LEN; i++) {
-		if (dst[i] != (u8)~src[i]) {
-			snprintf(why, sizeof(why),
-				 "byte %zu beyond the in-flight chunk [%zu, %zu) was written",
-				 i, d, d + CHUNK_MAX);
-			goto out;
-		}
-	}
-
-	/* 6: the channel still works: fresh copy into a cleared buffer. */
-	memset(dst, 0, FRESH_LEN);
-	dma_sync_single_for_device(dev, dst_dma, ABORT_LEN, DMA_BIDIRECTIONAL);
-	cookie = submit(chan, dst_dma, src_dma, FRESH_LEN, &ctx);
-	if (cookie < 0) {
-		snprintf(why, sizeof(why), "fresh copy: prep/submit failed (%d)", cookie);
-		goto out;
-	}
-	dma_async_issue_pending(chan);
-	if (!wait_for_completion_timeout(&ctx.done, msecs_to_jiffies(2000))) {
-		dmaengine_terminate_sync(chan);
-		snprintf(why, sizeof(why), "fresh copy: no completion in 2 s");
-		goto out;
-	}
-	if (ctx.result != DMA_TRANS_NOERROR ||
-	    dmaengine_tx_status(chan, cookie, NULL) != DMA_COMPLETE) {
-		snprintf(why, sizeof(why), "fresh copy: completed with result %d",
-			 ctx.result);
-		goto out;
-	}
-	dma_sync_single_for_cpu(dev, dst_dma, ABORT_LEN, DMA_BIDIRECTIONAL);
-	if (memcmp(dst, src, FRESH_LEN)) {
-		snprintf(why, sizeof(why), "fresh copy: data mismatch");
-		goto out;
-	}
-
-out:
-	if (!dma_mapping_error(dev, dst_dma))
-		dma_unmap_page(dev, dst_dma, ABORT_LEN, DMA_BIDIRECTIONAL);
-	if (!dma_mapping_error(dev, src_dma))
-		dma_unmap_page(dev, src_dma, ABORT_LEN, DMA_TO_DEVICE);
-	if (src_pg)
-		__free_pages(src_pg, order);
-	if (dst_pg)
-		__free_pages(dst_pg, order);
-
+out_release:
 	if (why[0])
-		pr_info("%s: FAIL %s\n", dma_chan_name(chan), why);
+		pr_info("%s: FAIL %s attempts=%u inconclusive=%u\n", dma_chan_name(chan), why,
+			attempt, attempt - (res != ATTEMPT_INCONCLUSIVE && attempt));
 	else
-		pr_info("%s: PASS aborted at %zu of %u bytes (residue %u before terminate), fresh %u-byte copy ok\n",
-			dma_chan_name(chan), d, ABORT_LEN, residue, FRESH_LEN);
+		pr_info("%s: PASS aborted at %zu of %zu bytes (residue %u before terminate) attempts=%u inconclusive=%u, fresh %u-byte copy ok\n",
+			dma_chan_name(chan), d, len, residue, attempt, attempt - 1, FRESH_LEN);
 	dma_release_channel(chan);
 	return why[0] ? -EIO : 0;
 }

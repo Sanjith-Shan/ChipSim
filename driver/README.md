@@ -196,8 +196,9 @@ strings) in `dmesg`. Output: `console.log`, `dmesg.txt`, `summary.json`.
 dmatest never terminates a transfer the hardware is still copying, so
 `test/chipsim-dma-abort-test.c` does it through the public dmaengine API, once per channel:
 
-1. Submit a 4 MiB memcpy. That is 32768 chunks of 36 cycles, 11.8 ms of guest time
-   (spec 5.1).
+1. Submit an 8 MiB memcpy: 65536 chunks of 36 cycles, 23.6 ms of guest time (spec 5.1).
+   The buffers come from `dma_alloc_coherent` (CMA, because one descriptor needs physically
+   contiguous memory beyond the 4 MiB page-allocator limit).
 2. Poll `tx_status` until the residue drops below `len`, then `dmaengine_terminate_sync()`.
 3. Check the completion callback did not report success and `tx_status` is not
    `DMA_COMPLETE`.
@@ -208,8 +209,25 @@ dmatest never terminates a transfer the hardware is still copying, so
    - D must be at or beyond the progress seen before the abort (`len - residue`).
 5. Run a fresh 1 MiB copy, which must complete with correct data.
 
-`dmatest_console.py` then checks the driver's counters per channel (`aborts` +1, `transfers`
-+1 for the fresh copy, `errors` +0) and `IRQ_STATUS == 0`. As a check of the test itself, a
+Without `-icount`, the guest clock runs on while QEMU's vCPU thread is descheduled, so on a
+loaded host the whole copy can finish before the test looks at it (the ladder-reliability
+experiment saw this once in 20 runs at 4 MiB). An attempt is **inconclusive** when the copy was
+complete at the first poll, or the destination shows it finished before the `ABORT` landed
+(spec 4.4 then ignores the abort). An inconclusive attempt is neither pass nor fail; it is
+retried with a longer copy: 8 MiB, then 12 MiB, at most 4 attempts.
+
+12 MiB is the cap because the ChipSim kernels reserve 32 MiB of CMA, and two 16 MiB buffers
+would take all of it. If 12 MiB cannot be allocated, the test uses the largest multiple of
+4 MiB that fits. Each result line reports `attempts=N inconclusive=M`, and so does
+`summary.json` (`abort_test.attempts`, `abort_test.inconclusive`). Still inconclusive after
+the last attempt is a FAIL whose message starts with "inconclusive"; any real check failing
+is a FAIL at once.
+
+`dmatest_console.py` then checks the driver's counters per channel and `IRQ_STATUS == 0`:
+- `aborts` +1 and `errors` +0;
+- `transfers` +1 for the fresh copy, plus up to one per inconclusive attempt, since a copy that
+  finished may or may not have been counted, depending on whether its DONE interrupt beat
+  `terminate_all`. As a check of the test itself, a
 driver with the `ABORT` write removed from `terminate_all` fails every channel. Data was
 written past the in-flight chunk, or the copy ran to completion, and `aborts` stayed 0.
 
@@ -270,16 +288,20 @@ perf_bytes=36504896
  24:        520          0    GICv3  47 Level     b000000.dma:ch3
 ```
 
-Abort test, from the next `run_dmatest.sh normal` run (after it was added; its dmatest part
-again had 3165 tests, 0 failures). Debug kernel: aborted at 569856 / 137472 / 427904 / 91904 bytes, also
-all PASS. Counters after it: `aborts=1` on every channel, `IRQ_STATUS = 0x00000000`.
+Abort test, `scripts/run_dmatest.sh debug` (8 MiB copies, after the retry change; dmatest in
+the same run: 1266 tests, 0 failures). Counters after it: `aborts=1` on every channel,
+`IRQ_STATUS = 0x00000000`.
 
 ```
-  [abort] dma0chan0: PASS aborted at 98816 of 4194304 bytes (residue 4175232 before terminate), fresh 1048576-byte copy ok
-  [abort] dma0chan1: PASS aborted at 69248 of 4194304 bytes (residue 4182912 before terminate), fresh 1048576-byte copy ok
-  [abort] dma0chan2: PASS aborted at 76800 of 4194304 bytes (residue 4178304 before terminate), fresh 1048576-byte copy ok
-  [abort] dma0chan3: PASS aborted at 73344 of 4194304 bytes (residue 4180608 before terminate), fresh 1048576-byte copy ok
+  [abort] dma0chan0: PASS aborted at 219264 of 8388608 bytes (residue 8269568 before terminate) attempts=1 inconclusive=0, fresh 1048576-byte copy ok
+  [abort] dma0chan1: PASS aborted at 138496 of 8388608 bytes (residue 8367872 before terminate) attempts=1 inconclusive=0, fresh 1048576-byte copy ok
+  [abort] dma0chan2: PASS aborted at 145536 of 8388608 bytes (residue 8376448 before terminate) attempts=1 inconclusive=0, fresh 1048576-byte copy ok
+  [abort] dma0chan3: PASS aborted at 658816 of 8388608 bytes (residue 8170880 before terminate) attempts=1 inconclusive=0, fresh 1048576-byte copy ok
 ```
+
+Under host load (3 cores spinning at `nice 19`, load average about 7-11), 10 consecutive
+`scripts/run_dmatest.sh normal --iterations 50` runs: 10 PASS, 40 of 40 channel tests
+conclusive at the first attempt, 0 retries, 0 inconclusive.
 
 Fault injection, `scripts/run_dmatest.sh normal --iterations 200 --fault <kind>:<rate>`:
 

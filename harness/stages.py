@@ -232,6 +232,10 @@ def stage_baremetal(ctx: Context) -> StageResult:
                       + f" (last boot stage: {last})")
         _triage(run, res, _triage_kind(ev), ev.t, tl, elf)
     run.stop()
+    # Re-read the timeline once the console reader has drained: expect() can return on the
+    # verdict text before that line has been appended to run.lines (docs/bugs/experiments.md X4).
+    tl = parse_timeline(run.lines, BAREMETAL_BANNERS)
+    res.metrics["boot_stages"] = tl.stage_times()
     if res.status == PASS and tl.missing:
         res.status, res.reason = FAIL, f"boot banners missing: {', '.join(tl.missing)}"
     res.duration_s = round(time.monotonic() - t0, 3)
@@ -277,8 +281,8 @@ def stage_boot(ctx: Context) -> StageResult:
         res.reason = (f"{ev.detail or ev.key}" + (f": {ev.match[0][:120]}" if ev.match else "")
                       + f" (last boot stage: {last})")
         _triage(run, res, _triage_kind(ev), ev.t, tl)
-    tl = parse_timeline(run.lines, LINUX_BANNERS)
     run.stop()
+    tl = parse_timeline(run.lines, LINUX_BANNERS)  # after the reader has drained (X4)
     res.metrics["boot_stages"] = tl.stage_times()
     res.counts = {"banners_seen": len(tl.hits), "banners_required": sum(b.required for b in LINUX_BANNERS)}
     if res.status == PASS and (tl.missing or not tl.in_order):

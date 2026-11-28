@@ -26,7 +26,9 @@ are recorded here with their evidence; nothing was changed outside `experiments/
   0x4000_0000, 128 MiB) but not the initial RAM contents. spec-py, SystemC and the RTL bench
   start from zeroed RAM; the QEMU runner's RAM starts with the DTB. The generator (and the
   expectation sidecars, computed on the spec model) assume zero.
-- **Not fixed here** (not this area). Two possible fixes, for the owners: (a) CONTRACT says RAM
+- **Fixed by the QEMU owner:** `docs/bugs/qemu.md` Q5 (`run_vec.py` zeroes the preloaded RAM;
+  CONTRACT.md now says RAM is zero at vector start). Re-run of the same 2529 vectors: 0
+  divergences. Options that were proposed: (a) CONTRACT says RAM
   starts zeroed, and `qemu/run_vec.py` clears the DTB region (or all touched RAM) before the
   first op; or (b) CONTRACT says initial RAM is undefined, and the generator never issues `MR`
   over bytes no op has written. Rare in practice: 2 of 2500 random vectors (0 of the 29
@@ -47,9 +49,28 @@ are recorded here with their evidence; nothing was changed outside `experiments/
   if the guest vCPU is descheduled for more than ~12 ms between the submit and its first poll,
   the copy is already complete (`residue 0 after 0 us`) and there is nothing to abort. The test
   reports that as a failure rather than a lost race. The host was shared (load average 1.8).
-- **Not fixed here.** Options for the driver/harness owners: run stage 4 with `-icount
-  shift=0` as the bare-metal stage does (harness.md H6), or have the abort test retry a lost
-  race as the bare-metal test does (baremetal.md BM3).
+- **Fixed by the driver owner:** `docs/bugs/driver.md` D7. A copy that finished before
+  `terminate` is now inconclusive and retried with a longer copy (8 MiB, then 12 MiB). Experiment
+  4 was re-run with 20 more ladders after the fix (RESULTS.md section 4).
+
+## X4. Bare-metal stage failed on a passing run: "boot banners missing: verdict"
+
+- **Symptom:** experiment 4 re-run after D7 (`python3 -m experiments.exp4_ladder --runs 20
+  --no-inject`), run 5 (`results/ladder/20261204T213908Z`): stage `baremetal` failed with
+  `boot banners missing: verdict` after 1.8 s, while the same stage recorded
+  `counts: passed 32, failed 0, run 32`. `console.log` line 144 is
+  `1.700 | CHIPSIM-BAREMETAL: PASS (32 tests)`, which the verdict banner regex
+  (`^CHIPSIM-BAREMETAL: (PASS|FAIL)`, harness/console.py) matches. No triage bundle (the stage
+  only collects one for a guest failure). The other 19 runs passed.
+- **Caught by:** the ladder-reliability experiment.
+- **Likely cause (from reading the code, not reproduced):** `harness/stages.py:stage_baremetal`
+  calls `run.expect({"verdict": VERDICT_RX})` and right after builds the banner timeline from
+  `run.lines`. If the expect matches the verdict text before that line has been appended to
+  `run.lines` (for example, its newline had not arrived yet), the timeline lacks `verdict`,
+  and the final check `if res.status == PASS and tl.missing` turns a pass into a failure. The
+  verdict itself was parsed from the match, which is why the counts say 32/32.
+- **Not fixed here** (harness area). It is a false failure of the harness, not of the
+  platform, and unrelated to D7.
 
 ## X2. Measurement notes (not bugs, but they shape the numbers)
 

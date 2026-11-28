@@ -21,10 +21,10 @@ each table. Two hosts were used, and no table mixes them:
 
 | # | Question | Headline | Host |
 |---|---|---|---|
-| 1 | Do the five models agree? | 2529 vectors x 5 models: 2527 clean, 2 qemu-only memory divergences (initial RAM content, a contract gap, [X1](docs/bugs/experiments.md)); 10,029 vectors x 4 models: 0 divergences; coverage 97/97 bins. The cross-check found 11 real problems while the project was built | build host; Mac |
+| 1 | Do the five models agree? | 2529 vectors x 5 models: 0 divergences (first run: 2 qemu-only memory divergences -> [X1](docs/bugs/experiments.md), fixed as qemu.md Q5 -> re-run clean); 10,029 vectors x 4 models: 0 divergences; coverage 97/97 bins. The cross-check found 12 real problems while the project was built | build host; Mac |
 | 2 | What does speed cost in accuracy? | sc-lt is 15x faster than rtl on the large uncontended copy at 0 cycles error; on 4 contended channels every reference-timing model (spec-py, qemu, sc-lt) finishes 75.0% early, sc-at matches rtl to 0 cycles at 10.9x rtl's speed | build host |
 | 3 | Does adding channels raise throughput? | No: one channel already keeps the shared bus 97.3-99.99% busy; 1 -> 4 channels adds 0.01-2.74%. Burst length and latency decide throughput (23.5 to 374.7 MB/s); sc-at matched rtl on all 500 channel completions, exactly | Mac (simulated time) |
-| 4 | Is the bring-up ladder reliable, and does it localize faults? | 19/20 ladders passed end to end (26.4 s each on average); the one failure is a stage-4 abort-test race ([X3](docs/bugs/experiments.md)). 6/6 planted model bugs caught by qtest in 1.9-2.8 s; 3/3 device-fault storms caught by bare metal in 64.5-80.0 s | build host |
+| 4 | Is the bring-up ladder reliable, and does it localize faults? | 19/20 ladders end to end before the abort-test fix (failure: stage-4 race, [X3](docs/bugs/experiments.md) -> driver.md D7) and 19/20 after it: stage 4 then passed 19/19 with every abort caught on the first attempt; the new failure is a harness false failure in `baremetal` ([X4](docs/bugs/experiments.md)). 6/6 planted model bugs caught by qtest in 1.9-2.8 s; 3/3 device-fault storms caught by bare metal in 64.5-80.0 s | build host |
 | 5 | Does real software run cleanly on the platform? | 15,825 dmatest tests on the normal and debug (KASAN, DMA-API debug, lockdep) kernels: 0 failures, 0 splats, 24/24 mid-copy aborts correct; under fault injection 854 of 3031 tests fail, each matched by one driver error. Boot to shell: 2732 ms median of 5 (host clock) | build host |
 
 ## 1. Model agreement
@@ -43,7 +43,9 @@ reference-timing models; their sc-at vs rtl times are reported, not judged.
 
 Regenerate:
 - build host, 5 models: `tools/wsl 'nice -n 10 python3 -m experiments.exp1_agreement --count 2500 --seed 2027 -j 3'`
-  -> `experiments/data/exp1_agreement.json` (277.8 s of cross-check wall time)
+  -> `experiments/data/exp1_agreement.json` (re-run after the Q5 fix, 486.5 s of cross-check
+  wall time on a loaded host); the first run with the same seed and count, before the fix, is
+  kept as `experiments/data/exp1_agreement-before-x1fix.json` (277.8 s)
 - Mac, 4 models: `CHIPSIM_WORK=$HOME/chipsim-work nice -n 10 python3 -m experiments.exp1_agreement --count 10000 --seed 2026 --models spec-py,sc-lt,sc-at,rtl -j 6 --tag mac`
   -> `experiments/data/exp1_agreement-mac.json`
 
@@ -64,12 +66,13 @@ Divergences now:
 
 | Run | Vectors | Model runs | Clean vectors | Divergences |
 |---|---|---|---|---|
-| build host, spec-py qemu sc-lt sc-at rtl | 2529 | 12643 | 2527 | 2 vectors, qemu only, memory only (below) |
+| build host, first run (before Q5) | 2529 | 12643 | 2527 | 2 vectors, qemu only, memory only (below) |
+| build host, re-run after Q5, same seed and count | 2529 | 12643 | **2529** | **0** |
 | Mac, spec-py sc-lt sc-at rtl | 10029 | 40114 | 10029 | 0 |
 
 (Model runs = vectors x models minus 2 runs that directed sidecars exclude on rtl.)
 
-The two divergences, both `single`-profile random vectors:
+The two divergences of the first run, both `single`-profile random vectors:
 
 | Vector | Op | qemu | spec-py, sc-lt, sc-at, rtl |
 |---|---|---|---|
@@ -80,9 +83,13 @@ Every register value, irq edge and time in both vectors agrees on all five model
 covers bytes no op of the vector wrote, and QEMU's `virt` board puts its device tree at the base
 of RAM (a probe vector reads the FDT magic `d00dfeed` at 0x40000000 on qemu, zeros on spec-py),
 while the other models start from zeroed RAM. CONTRACT.md does not say what RAM holds at start.
-Recorded as [X1](docs/bugs/experiments.md); not fixed here (owners: QEMU runner or generator).
+Recorded as [X1](docs/bugs/experiments.md). Fixed by the QEMU owner (`docs/bugs/qemu.md` Q5:
+`qemu/run_vec.py` zeroes the preloaded RAM before the first op) and CONTRACT.md now says
+vector-platform RAM is zero at vector start. The re-run with the same 2529 vectors is clean on
+all five models; its timing table below is identical to the first run's.
 
-Timing agreement per model pair (all records of the class; tolerance from vectors/README.md):
+Timing agreement per model pair (all records of the class; tolerance from vectors/README.md;
+the build-host rows are identical in the first run and the re-run):
 
 | Run | Pair | Class | Timed records | Tolerance (ns) | Max abs (ns) | Mean abs (ns) |
 |---|---|---|---|---|---|---|
@@ -111,13 +118,13 @@ copied into the JSON.
 
 | Class | Count | Entries |
 |---|---|---|
-| Runner bug | 4 | rtl.md bug 7 (RTL runner charged idle register cycles: 25 of 29 directed vectors diverged), bug 8 (`P` values in hex rejected), bug 9 = systemc.md A6 (leftover-burst drain hidden from vector time), bug 10 (reported clock went backwards after a drain) |
+| Runner bug | 5 | experiments.md X1 = qemu.md Q5 (QEMU runner left the `virt` device tree in RAM: 2 of 2500 vectors qemu-only memory mismatches; also closed a contract gap, CONTRACT.md now says RAM is zero), rtl.md bug 7 (RTL runner charged idle register cycles: 25 of 29 directed vectors diverged), bug 8 (`P` values in hex rejected), bug 9 = systemc.md A6 (leftover-burst drain hidden from vector time), bug 10 (reported clock went backwards after a drain) |
 | Model bug | 2 | systemc.md S4 (sc-at kept a burst granted at the abort instant as a leftover, up to 170 ns late); systemc.md S5 = vectors.md observation 1 = systemc.md A2 (sc-at: a START at instant T lost arbitration to a request granted earlier in T; contended report max 320 / 490 ns; the spec's 5.2 round-robin rule was pinned at the same time, REGISTERS.md changelog) |
 | Spec ambiguity | 1 | systemc.md A1 = rtl.md ambiguity 5 (bus occupancy of an aborted burst; `s2_2_start_gating` 6830 vs 6730 ns; resolved as spec 5.2 "Leftover bursts") |
 | Vector / generator bug | 4 | vectors.md bug 8 (directed vectors restarted inside a leftover window unclassified), bug 10 = rtl.md ambiguity 11 (one-write rule ignored the drain: 5 of 2000 seed-7 vectors rtl-only 20-60 ns late), bug 11 (contended vectors started channels with several writes at one instant: report up to 540 ns), bug 12 (undefined bytes not propagated through later copies: 2 + 3 leftover vectors, seeds 7 and 11) |
-| **Total** | **11** | |
+| **Total** | **12** | |
 
-Plus, from this experiment: X1 above (contract gap, initial RAM contents). Not counted: the six
+X1 was found by this experiment's first run. Not counted: the six
 planted QEMU mutations (experiment 4: caught by qtest today, by the cross-check in the earlier
 run when qtest failed on the good build), and findings caught by other layers (review, pytest, `vectors.compile --check`, qtest, CTest, lint, bare metal).
 
@@ -299,13 +306,19 @@ six single-line QEMU mutations (`harness/mutations/`) climbed with the mutant bi
 QEMU fault-injection scenarios. Detection time = ladder wall time up to and including the
 catching stage (harness/README.md).
 
-Regenerate: `tools/wsl 'nice -n 10 python3 -m experiments.exp4_ladder --runs 20'` ->
-`experiments/data/exp4_ladder.json` (ladder dirs `results/ladder/20261204T202735Z` ..
-`20261204T203608Z`, inject `results/inject/20261204T203633Z`). Chart:
-`python3 -m experiments.plot exp4 experiments/data/exp4_ladder.json`.
+Two series of 20 ladders, both on the build host:
+- **first run** (before the abort-test fix, driver.md D7), with inject:
+  `tools/wsl 'nice -n 10 python3 -m experiments.exp4_ladder --runs 20'` ->
+  `experiments/data/exp4_ladder-before-d7.json` (ladder dirs `results/ladder/20261204T202735Z`
+  .. `20261204T203608Z`, inject `results/inject/20261204T203633Z`);
+- **re-run** after D7 (driver modules rebuilt, abort-test `.ko` dated 13:28), ladders only:
+  `tools/wsl 'nice -n 10 python3 -m experiments.exp4_ladder --runs 20 --no-inject'` ->
+  `experiments/data/exp4_ladder.json`.
 
-Build host (AMD Ryzen 3 4300U, 4 cores, WSL2, shared; 1-minute load average 1.3-2.0 at the
-start of each run), wall seconds per stage over 20 runs:
+Chart (re-run): `python3 -m experiments.plot exp4 experiments/data/exp4_ladder.json`.
+
+**First run** (before D7). Build host (AMD Ryzen 3 4300U, 4 cores, WSL2, shared; 1-minute
+load average 1.3-2.0 at the start of each ladder), wall seconds per stage over 20 runs:
 
 | Stage | Runs | Passed | Pass rate | Mean (s) | Min (s) | Max (s) | Counts in each passing run |
 |---|---|---|---|---|---|---|---|
@@ -323,11 +336,37 @@ The one failure (run 10, `results/ladder/20261204T203141Z`) is in stage 4: the d
 test found channel 0's 4 MiB copy already complete at its first poll (`FAIL not caught
 mid-flight: status 1 residue 0 after 0 us`); channels 1-3 and dmatest passed. Most likely a
 host-scheduling race, since stage 4 runs QEMU without `-icount`; recorded as
-[X3](docs/bugs/experiments.md), not fixed here.
+[X3](docs/bugs/experiments.md). Fixed by the driver owner as driver.md D7: a copy that finished
+before `terminate` is now inconclusive and retried with an 8 MiB, then 12 MiB copy.
+
+**Re-run after D7** (same host; 1-minute load average 1.0-4.2 at the start of each ladder,
+4.2 and 3.1 for the first two), 20 runs, `harness report --aggregate`:
+
+| Stage | Runs | Passed | Pass rate | Mean (s) | Min (s) | Max (s) |
+|---|---|---|---|---|---|---|
+| spec | 20 | 20 | 100% | 0.8 | 0.7 | 1.3 |
+| smoke | 20 | 20 | 100% | 0.3 | 0.3 | 0.5 |
+| qtest | 20 | 20 | 100% | 3.6 | 3.5 | 3.9 |
+| models | 20 | 20 | 100% | 0.8 | 0.8 | 2.3 |
+| crosscheck | 20 | 20 | 100% | 3.0 | 2.8 | 4.6 |
+| baremetal | 20 | **19** | 95% | 1.8 | 1.7 | 2.0 |
+| boot | 20 | 19 | 95% | 2.6 | 2.4 | 2.9 |
+| linux | 20 | 19 | 95% | 14.7 | 12.8 | 15.9 |
+
+Again **19 of 20** end to end (passing ladders 27.7 s on average, 25.6 .. 31.1 s), but the
+failure moved. Stage 4 passed in all 19 runs that reached it, and its abort test caught every
+copy mid-flight on the first attempt (76 channel runs: `attempts=1 inconclusive=0`), so the D7
+retry was never needed. The one failure (run 5, `results/ladder/20261204T213908Z`) is a harness
+false failure in `baremetal`: the guest printed `CHIPSIM-BAREMETAL: PASS (32 tests)` and the
+stage counted 32/32, but reported `boot banners missing: verdict`, most likely a race between
+the verdict match and the banner timeline in `harness/stages.py`; `boot` and `linux` were then
+not run (counted as not passed in the table). Recorded as [X4](docs/bugs/experiments.md), not
+fixed here.
 
 ![Ladder stage times](docs/img/exp4_ladder_stages.png)
 
-Planted bugs and faults (`harness inject --all`, 336 s for all 12 scenarios):
+Planted bugs and faults (first run, `harness inject --all`, 336 s for all 12 scenarios; not
+repeated after D7, which changes only the abort test):
 
 | Scenario | Injected | First stage that caught it | Detection (s) | What the stage reported |
 |---|---|---|---|---|
@@ -354,7 +393,7 @@ device; most of their detection time is the bare-metal suite running to its verd
 
 What the triage bundle pointed at, excerpt of
 `results/inject/20261204T203633Z/fault-src/baremetal/triage.md` (copied into
-`experiments/data/exp4_ladder.json`, `inject.triage_excerpts`):
+`experiments/data/exp4_ladder-before-d7.json`, `inject.triage_excerpts`):
 
 ```
 **Diagnosis:** stopped after the failure at EL3 in console_pl011_core_putc()+0x24 [bl31.elf] (cpu0); last boot stage seen: bare-metal verdict
@@ -371,7 +410,8 @@ The decoded registers name the failing channel and the error class (`SRC_BUSERR`
 CPU lines show the firmware had already reached its verdict (CPU 0 printing in BL31, CPU 1
 parked), so the fault is in the device's answers, not in a hang.
 
-**Caveats.** 20 runs bound a failure rate only loosely (1 failure in 20). The six mutations are
+**Caveats.** 20 runs bound a failure rate only loosely (1 failure in 20, twice, each from a
+different cause). The re-run started while the host was still loaded (load average 4.2). The six mutations are
 all in the QEMU model; SystemC and RTL mutations are covered by their own suites
 (`rtl/tests/mutants.sh`), not by `inject`. A stage caught by qtest has no triage bundle (the
 qtest failure line is the diagnosis). Ladder times were measured under `nice -n 10` on a shared
@@ -446,7 +486,9 @@ time. Build host, shared with other agents (load average not recorded per boot).
 coherency beyond the driver using the DMA API correctly, and dmatest's iops are host-dependent
 numbers that say nothing about hardware (not reported). Buffer sizes are fixed by
 `run_dmatest.sh`; only the iteration count was varied. BL1's lines arrive in one pipe read, so
-its 6 ms is below the tool's resolution (docs/BOOT.md). The same abort test failed once in the
-20 ladder runs of experiment 4 ([X3](docs/bugs/experiments.md)); in these 6 runs it passed
-24/24. The build host's WSL VM restarted shortly before this run (a first launch never started
+its 6 ms is below the tool's resolution (docs/BOOT.md). Section 5 was measured **before**
+driver.md D7, with the old abort test (one 4 MiB copy per channel, no retry); that test failed
+once in the first 20-ladder run of experiment 4 ([X3](docs/bugs/experiments.md)) and passed
+24/24 here. D7 made it retry an inconclusive attempt with an 8 MiB, then 12 MiB copy; it was not
+re-run for this section. The build host's WSL VM restarted shortly before this run (a first launch never started
 and was discarded); no number above comes from before the restart.

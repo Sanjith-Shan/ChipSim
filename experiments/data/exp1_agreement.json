@@ -1,7 +1,7 @@
 {
  "experiment": "exp1_agreement",
  "quick": false,
- "generated_utc": "2026-12-04T20:26:57+00:00",
+ "generated_utc": "2026-12-04T21:25:54+00:00",
  "command": "python3 -m experiments.exp1_agreement --count 2500 --seed 2027 -j 3",
  "host": {
   "hostname": "WIN-8B63OJHVLIF",
@@ -11,9 +11,9 @@
   "cpu": "AMD Ryzen 3 4300U with Radeon Graphics",
   "cpus": 4,
   "loadavg": [
-   3.88,
-   2.95,
-   2.5
+   7.06,
+   7.21,
+   4.8
   ],
   "python": "3.12.3"
  },
@@ -30,10 +30,10 @@
   "gen": 0,
   "compile": 0,
   "coverage": 0,
-  "crosscheck": 1
+  "crosscheck": 0
  },
- "crosscheck_wall_s": 277.8,
- "total_wall_s": 462.7,
+ "crosscheck_wall_s": 486.5,
+ "total_wall_s": 750.7,
  "vector_classes": {
   "directed": {
    "single": 26,
@@ -60,38 +60,35 @@
   "vectors": 2529,
   "vectors_contended": 627,
   "vectors_leftover_restart": 313,
-  "vectors_clean": 2527,
+  "vectors_clean": 2529,
   "runs": 12643,
   "runs_excluded_by_vector": 2,
-  "divergences_total": 4,
-  "divergences_by_class": {
-   "mem": 2,
-   "expect": 2
-  },
+  "divergences_total": 0,
+  "divergences_by_class": {},
   "wall_time": {
    "spec-py": {
-    "runner_wall_s": 37.559,
-    "host_s": 259.241,
+    "runner_wall_s": 61.405,
+    "host_s": 468.412,
     "failed_runs": 0
    },
    "qemu": {
-    "runner_wall_s": 310.186,
-    "host_s": 495.579,
+    "runner_wall_s": 504.585,
+    "host_s": 857.701,
     "failed_runs": 0
    },
    "sc-lt": {
-    "runner_wall_s": 1.468,
-    "host_s": 14.081,
+    "runner_wall_s": 2.728,
+    "host_s": 26.796,
     "failed_runs": 0
    },
    "sc-at": {
-    "runner_wall_s": 2.256,
-    "host_s": 13.623,
+    "runner_wall_s": 4.079,
+    "host_s": 28.056,
     "failed_runs": 0
    },
    "rtl": {
-    "runner_wall_s": 10.601,
-    "host_s": 22.789,
+    "runner_wall_s": 20.702,
+    "host_s": 47.209,
     "failed_runs": 0
    }
   },
@@ -210,54 +207,7 @@
    }
   }
  },
- "divergences": [
-  {
-   "vector": "rand_single_s2027_00908",
-   "models": [
-    "qemu"
-   ],
-   "classes": [
-    "expect"
-   ],
-   "first": "op 132 (MR 0x40001020 0x198): memory hash 0xca7057efa543c728 != 0x71471b2cb4163d7a",
-   "bundle": "divergences/0000_rand_single_s2027_00908__qemu_vs_expectations"
-  },
-  {
-   "vector": "rand_single_s2027_00908",
-   "models": [
-    "spec-py",
-    "qemu"
-   ],
-   "classes": [
-    "mem"
-   ],
-   "first": "memory 0x40001020+408: hash 0x71471b2cb4163d7a vs 0xca7057efa543c728",
-   "bundle": "divergences/0001_rand_single_s2027_00908__spec-py_vs_qemu"
-  },
-  {
-   "vector": "rand_single_s2027_01345",
-   "models": [
-    "qemu"
-   ],
-   "classes": [
-    "expect"
-   ],
-   "first": "op 29 (MR 0x40000ff8 0x11): memory hash 0xe88ef6cb1ce1b310 != 0x4dfa4cffd1f7979f got 0000000c0000000076697274696f2c6d6d expected 0000000000000000000000000000000000",
-   "bundle": "divergences/0002_rand_single_s2027_01345__qemu_vs_expectations"
-  },
-  {
-   "vector": "rand_single_s2027_01345",
-   "models": [
-    "spec-py",
-    "qemu"
-   ],
-   "classes": [
-    "mem"
-   ],
-   "first": "memory 0x40000ff8+17: hash 0x4dfa4cffd1f7979f vs 0xe88ef6cb1ce1b310; first differing byte at +3",
-   "bundle": "divergences/0003_rand_single_s2027_01345__spec-py_vs_qemu"
-  }
- ],
+ "divergences": [],
  "history": [
   {
    "ids": [
@@ -324,6 +274,17 @@
   },
   {
    "ids": [
+    "experiments.md X1",
+    "qemu.md Q5",
+    "CONTRACT.md (RAM zero at vector start)"
+   ],
+   "class": "runner bug",
+   "also": "exposed a contract gap (initial RAM contents), closed in CONTRACT.md",
+   "model": "qemu",
+   "what": "qemu/run_vec.py left the virt device tree at 0x4000_0000: 2 of 2500 seed-2027 vectors qemu-only MR mismatches"
+  },
+  {
+   "ids": [
     "vectors.md bug 8"
    ],
    "class": "vector/generator bug",
@@ -357,7 +318,7 @@
   }
  ],
  "history_counts": {
-  "runner bug": 4,
+  "runner bug": 5,
   "model bug": 2,
   "spec ambiguity": 1,
   "vector/generator bug": 4

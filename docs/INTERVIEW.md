@@ -217,7 +217,7 @@ thing. Our timing numbers compare models with each other and with the spec, neve
 hardware.
 
 **Follow-ups.**
-- *Then what is it worth?* It shakes out spec ambiguities (ten in `docs/BUGS.md`), driver logic,
+- *Then what is it worth?* It shakes out spec ambiguities (nine in `docs/BUGS.md`), driver logic,
   firmware sequences and test infrastructure before silicon, which is where most of our bugs
   were.
 - *How would you get closer?* Run the RTL under emulation or on an FPGA with the same software,
@@ -393,9 +393,8 @@ AT vs RTL difference; the two experiment-1 runs used the default latencies.
 
 An honest list, in rough order:
 
-1. Close the two open findings from the experiments: the vector platform's initial RAM content
-   (X1, a contract gap QEMU exposes) and the stage 4 abort test's lost race (X3, likely needs
-   `-icount shift=0` or a retry, as in bare metal).
+1. Run stage 4 under `-icount shift=0` as the bare-metal stage does, so the abort test no longer
+   needs retries (X3/D7 fixed the symptom with retries, not the cause).
 2. Run the CI workflow; it is written but has not run.
 3. Close the open spec questions in `docs/BUGS.md` (sampling of source and descriptor bytes,
    `DESC_IRQ_ALL` sampling, `PERF_CYCLES` off the cycle grid).

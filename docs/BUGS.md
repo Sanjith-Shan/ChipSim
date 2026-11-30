@@ -82,41 +82,47 @@ Classes:
 | SPEC-7 | spec | Range of `LAT_RD`/`LAT_WR` | writing the spec as code | spec ambiguity |
 | SPEC-8 | spec | Leftover burst after abort delays the next bus user | cross-check | spec ambiguity |
 | SPEC-9 | spec | Round-robin pointer and same-cycle requests unspecified | cross-check | spec ambiguity |
-| X1 | experiments, contract | QEMU's vector RAM starts with the device tree, not zeros (open) | cross-check (experiment 1) | spec ambiguity |
-| X3 | experiments, driver | Stage 4 abort test missed its copy once in 20 ladder runs (open) | ladder (`linux` stage) | runner or tooling bug |
+| X1 / Q5 | experiments, qemu, contract | QEMU's vector RAM started with the device tree, not zeros | cross-check (experiment 1) | runner or tooling bug |
+| X3 / D7 | experiments, driver | Stage 4 abort test missed its copy once in 20 ladder runs | ladder (`linux` stage) | runner or tooling bug |
+| X4 | experiments, harness | Bare-metal stage failed a passing run: "boot banners missing: verdict" | ladder (`baremetal` stage) | runner or tooling bug |
 
 "Writing the spec as code" means the question came up while turning REGISTERS.md into the YAML
 register map, the RTL or the spec model, before any test ran.
 
 ### Counts
 
-Computed from the 61 rows above.
+Computed from the 62 rows above.
 
 | Class | Count |
 |---|---|
-| runner or tooling bug | 26 |
+| runner or tooling bug | 28 |
 | model bug | 11 |
-| spec ambiguity | 10 |
+| spec ambiguity | 9 |
 | generator bug | 8 |
 | build or environment | 6 |
-| **total** | **61** |
+| **total** | **62** |
 
 | Caught by | Count | Rows |
 |---|---|---|
-| cross-check | 13 | S4, S5, RTL-7..10, V-8, V-10, V-11, V-12, SPEC-8, SPEC-9, X1 |
+| cross-check | 13 | S4, S5, RTL-7..10, V-8, V-10, V-11, V-12, SPEC-8, SPEC-9, X1/Q5 |
 | review (code review, reading logs or output) | 11 | RTL-4..6, V-1, V-2, V-9, H3, H5, H8, B3, D6 |
 | writing the spec as code | 7 | SPEC-1..7 |
 | build (compiler or build script) | 6 | Q1, Q2, B1, B2, P1, P2 |
 | unit test or spec-model check | 6 | S1, S2, S3, V-5, V-6, V-7 |
 | dmatest runner checks | 5 | D1..D5 |
 | lint (Verilator `-Wall`) | 3 | RTL-1..3 |
-| QEMU qtest or a ladder stage | 4 | Q3/H4/BM1, Q4/H7, H6, X3 |
+| QEMU qtest or a ladder stage | 5 | Q3/H4/BM1, Q4/H7, H6, X3/D7, X4 |
 | bare-metal test run directly | 2 | BM2, BM3 |
 | harness self-check | 2 | H1, H2 |
 | tool run or demo | 2 | V-3, V-4 |
 
+RESULTS.md counts 12 problems found by the cross-check; this log has 13 cross-check rows because it
+keeps SPEC-9 (the spec's silence) and S5 (the AT fix) as separate rows for one root cause. A run
+of 20 consecutive ladders on the final tree passed 20/20; the two earlier series of 20 failed
+once each, on X3/D7 and X4.
+
 Two things stand out. The cross-check caught most of the subtle problems, and more than half of
-those (7 of 13) were in the runners or the vectors, not in a model: a cross-check is only as good as the
+those (8 of 13) were in the runners or the vectors, not in a model: a cross-check is only as good as the
 time model every runner shares. And most model bugs (8 of 11) were caught before any cross-model
 run, by the compiler, lint, unit tests, qtest or review.
 
@@ -620,25 +626,40 @@ Logged with the reading each model takes; no vector depends on them unless state
 
 ## Experiments (`docs/bugs/experiments.md`)
 
-### X1. QEMU's vector-platform RAM is not zero at start (open)
-- **Symptom:** experiment 1 (2529 vectors, 5 models, seed 2027): 2 vectors diverge, qemu only,
-  memory only; e.g. `rand_single_s2027_01345` `MR 0x40000ff8 0x11` reads ASCII `...virtio,mm` on
-  qemu and zeros on the other four. Every register value, irq edge and time agrees.
+### X1 / Q5. QEMU's vector-platform RAM was not zero at start
+- **Symptom:** experiment 1 (2529 vectors, 5 models, seed 2027): 2 vectors diverged, qemu only,
+  memory only; e.g. `rand_single_s2027_01345` `MR 0x40000ff8 0x11` read ASCII `...virtio,mm` on
+  qemu and zeros on the other four. Every register value, irq edge and time agreed.
 - **Caught by:** cross-check (experiment 1).
-- **Root cause:** a contract gap. CONTRACT.md defines the vector platform's RAM but not its
-  initial contents. spec-py, SystemC and the RTL bench start zeroed; QEMU's `virt` board writes
+- **Root cause:** the QEMU runner did not clear RAM, which a contract gap allowed: CONTRACT.md
+  defined the vector platform's RAM but not its initial contents. spec-py, SystemC and the RTL bench start zeroed; QEMU's `virt` board writes
   its device tree at `0x4000_0000` even under `-accel qtest`. Both vectors read bytes no op wrote.
-- **Status:** not fixed. Options: say RAM starts zeroed and clear it in `qemu/run_vec.py`, or say
-  it is undefined and never `MR` unwritten bytes.
+- **Fix (Q5):** CONTRACT.md now says RAM is zero at vector start. `qemu/run_vec.py` clears the
+  first 2 MiB of RAM before the first op; `run_vec.py --check-ram` verifies all 128 MiB read zero
+  and `qemu/tests/ram_zero.vec` checks it on every run. Re-run of the same 2529 vectors: 0
+  divergences.
 
-### X3. Stage 4 abort test missed its copy once in 20 ladder runs (open)
+### X3 / D7. Stage 4 abort test missed its copy once in 20 ladder runs
 - **Symptom:** experiment 4, run 10 of 20: `abort test: dma0chan0: FAIL not caught mid-flight:
   status 1 residue 0 after 0 us`. Every other stage and run passed.
-- **Caught by:** ladder stage `linux`, triage bundle.
-- **Likely cause (not proven):** the BM3 race. Stage 4 boots without `-icount`, so a vCPU
-  descheduled for more than about 12 ms lets the 4 MiB copy finish before the first poll.
-- **Status:** not fixed. Options: `-icount shift=0` in stage 4, or retry a lost race as the
-  bare-metal test does.
+- **Caught by:** ladder stage `linux` (ladder-reliability experiment).
+- **Root cause:** the BM3 race. Stage 4 runs QEMU without `-icount`, so guest time follows the
+  host clock; a vCPU stalled longer than the 11.8 ms copy finds it already complete. The test also
+  could not tell "the chain finished just before `ABORT`" (legal, 4.4) from a broken abort.
+- **Fix (D7):** a copy that completed before `terminate` is inconclusive and retried with a longer
+  copy (8 MiB, then 12 MiB, at most 4 attempts; buffers now from `dma_alloc_coherent`). It fails
+  only if every attempt was inconclusive or a real check fails.
+
+### X4. Bare-metal stage failed a passing run: "boot banners missing: verdict"
+- **Symptom:** experiment 4 re-run after D7, run 5 of 20: stage `baremetal` failed with `boot
+  banners missing: verdict` while recording 32/32 passed; `console.log` shows
+  `CHIPSIM-BAREMETAL: PASS (32 tests)`.
+- **Caught by:** ladder stage `baremetal` (ladder-reliability experiment).
+- **Root cause:** `expect()` matches on the console buffer including a partial last line, while
+  `run.lines` holds only completed lines. The verdict is the last line before power-off, so it
+  could still be partial when the banner timeline was built.
+- **Fix:** `stage_baremetal` and `stage_boot` rebuild the timeline after `run.stop()`, which
+  flushes the partial line. The next 20 consecutive ladders passed 20/20.
 
 Measurement notes in the same file (not counted as bugs): `wall_s` covers different spans in
 different runners (QEMU's includes start-up); `--bench` vectors start channels with several

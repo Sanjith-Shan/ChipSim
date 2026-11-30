@@ -1,0 +1,2206 @@
+{
+ "experiment": "exp4_ladder",
+ "quick": false,
+ "generated_utc": "2026-12-04T21:46:14+00:00",
+ "command": "python3 -m experiments.exp4_ladder --runs 20 --no-inject",
+ "host": {
+  "hostname": "WIN-8B63OJHVLIF",
+  "system": "Linux",
+  "release": "6.6.87.2-microsoft-standard-WSL2",
+  "machine": "x86_64",
+  "cpu": "AMD Ryzen 3 4300U with Radeon Graphics",
+  "cpus": 4,
+  "loadavg": [
+   1.42,
+   1.28,
+   0.81
+  ],
+  "python": "3.12.3"
+ },
+ "runs": 20,
+ "ladders": [
+  {
+   "run": 1,
+   "rc": 0,
+   "host_wall_s": 31.4,
+   "dir": "results/ladder/20261204T213715Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        1.3s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.5s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.9s  tests=18 passed=18 failed=0\n1b    models      PASS        2.3s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        4.6s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.4s  banners_seen=8 banners_required=6\n4     linux       PASS       14.4s  tests=3165 failures=0 bytes=36083656\n\nPASS: 8 stage(s) in 31.1 s\nsummary: results/ladder/20261204T213715Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 31.148,
+   "first_failure": null,
+   "loadavg": [
+    4.2,
+    1.29,
+    0.45
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 1.302,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.544,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.943,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 2.289,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 4.559,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.667,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.428,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 14.406,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36083656
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "rc": 0,
+   "host_wall_s": 27.9,
+   "dir": "results/ladder/20261204T213746Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       15.2s  tests=3165 failures=0 bytes=36313008\n\nPASS: 8 stage(s) in 27.8 s\nsummary: results/ladder/20261204T213746Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 27.787,
+   "first_failure": null,
+   "loadavg": [
+    3.12,
+    1.27,
+    0.47
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.8,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.328,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.516,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.752,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.86,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.739,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.596,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.191,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36313008
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "rc": 0,
+   "host_wall_s": 26.6,
+   "dir": "results/ladder/20261204T213814Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.5s  banners_seen=8 banners_required=6\n4     linux       PASS       13.9s  tests=3165 failures=0 bytes=35940088\n\nPASS: 8 stage(s) in 26.5 s\nsummary: results/ladder/20261204T213814Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 26.458,
+   "first_failure": null,
+   "loadavg": [
+    2.39,
+    1.27,
+    0.49
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.765,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.306,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.458,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.763,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.944,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.775,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.503,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 13.938,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 35940088
+     }
+    }
+   ]
+  },
+  {
+   "run": 4,
+   "rc": 0,
+   "host_wall_s": 27.2,
+   "dir": "results/ladder/20261204T213840Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.6s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.8s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       14.5s  tests=3165 failures=0 bytes=36067584\n\nPASS: 8 stage(s) in 27.0 s\nsummary: results/ladder/20261204T213840Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 27.047,
+   "first_failure": null,
+   "loadavg": [
+    1.86,
+    1.23,
+    0.5
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.776,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.315,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.57,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.772,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.8,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.757,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.554,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 14.498,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36067584
+     }
+    }
+   ]
+  },
+  {
+   "run": 5,
+   "rc": 1,
+   "host_wall_s": 10.4,
+   "dir": "results/ladder/20261204T213908Z",
+   "stdout_tail": "\nstep  stage       status       time  detail\n0     spec        PASS         0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS         0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS         3.5s  tests=18 passed=18 failed=0\n1b    models      PASS         0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS         3.0s  vectors=29 clean=29 divergences=0\n2     baremetal   FAIL         1.8s  boot banners missing: verdict\n3     boot        NOT-RUN         -  blocked by baremetal\n4     linux       NOT-RUN         -  blocked by baremetal\n\nFAILED at stage baremetal (fail): boot banners missing: verdict\nlogs:   results/ladder/20261204T213908Z/baremetal\nsummary: results/ladder/20261204T213908Z/summary.json\n",
+   "status": "fail",
+   "duration_s": 10.279,
+   "first_failure": {
+    "stage": "baremetal",
+    "status": "fail",
+    "reason": "boot banners missing: verdict",
+    "triage": null
+   },
+   "loadavg": [
+    1.81,
+    1.24,
+    0.51
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.801,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.321,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.549,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.755,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 3.031,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "fail",
+     "duration_s": 1.82,
+     "reason": "boot banners missing: verdict",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "not-run",
+     "duration_s": 0.0,
+     "reason": "blocked by baremetal",
+     "counts": {}
+    },
+    {
+     "stage": "linux",
+     "status": "not-run",
+     "duration_s": 0.0,
+     "reason": "blocked by baremetal",
+     "counts": {}
+    }
+   ]
+  },
+  {
+   "run": 6,
+   "rc": 0,
+   "host_wall_s": 27.9,
+   "dir": "results/ladder/20261204T213918Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.5s  banners_seen=8 banners_required=6\n4     linux       PASS       15.3s  tests=3165 failures=0 bytes=36135528\n\nPASS: 8 stage(s) in 27.8 s\nsummary: results/ladder/20261204T213918Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 27.821,
+   "first_failure": null,
+   "loadavg": [
+    1.54,
+    1.23,
+    0.54
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.762,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.316,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.494,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.801,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.919,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.771,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.494,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.259,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36135528
+     }
+    }
+   ]
+  },
+  {
+   "run": 7,
+   "rc": 0,
+   "host_wall_s": 28.3,
+   "dir": "results/ladder/20261204T213946Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.6s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.8s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       15.6s  tests=3165 failures=0 bytes=36074008\n\nPASS: 8 stage(s) in 28.2 s\nsummary: results/ladder/20261204T213946Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 28.155,
+   "first_failure": null,
+   "loadavg": [
+    1.3,
+    1.2,
+    0.54
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.767,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.31,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.561,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.763,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.838,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.734,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.552,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.624,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36074008
+     }
+    }
+   ]
+  },
+  {
+   "run": 8,
+   "rc": 0,
+   "host_wall_s": 28.1,
+   "dir": "results/ladder/20261204T214015Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.7s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        2.0s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       15.1s  tests=3165 failures=0 bytes=35924440\n\nPASS: 8 stage(s) in 28.0 s\nsummary: results/ladder/20261204T214015Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 27.951,
+   "first_failure": null,
+   "loadavg": [
+    1.37,
+    1.23,
+    0.58
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.748,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.312,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.494,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.753,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.879,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 2.028,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.595,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.137,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 35924440
+     }
+    }
+   ]
+  },
+  {
+   "run": 9,
+   "rc": 0,
+   "host_wall_s": 28.2,
+   "dir": "results/ladder/20261204T214043Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.7s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.9s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        3.0s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       15.3s  tests=3165 failures=0 bytes=36401440\n\nPASS: 8 stage(s) in 28.1 s\nsummary: results/ladder/20261204T214043Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 28.063,
+   "first_failure": null,
+   "loadavg": [
+    1.25,
+    1.22,
+    0.59
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.738,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.312,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.541,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.931,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.954,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.738,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.581,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.262,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36401440
+     }
+    }
+   ]
+  },
+  {
+   "run": 10,
+   "rc": 0,
+   "host_wall_s": 25.7,
+   "dir": "results/ladder/20261204T214111Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.7s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       13.0s  tests=3165 failures=0 bytes=36263600\n\nPASS: 8 stage(s) in 25.6 s\nsummary: results/ladder/20261204T214111Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 25.642,
+   "first_failure": null,
+   "loadavg": [
+    1.29,
+    1.23,
+    0.62
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.751,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.306,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.497,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.747,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.923,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.793,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.629,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 12.991,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36263600
+     }
+    }
+   ]
+  },
+  {
+   "run": 11,
+   "rc": 0,
+   "host_wall_s": 28.3,
+   "dir": "results/ladder/20261204T214137Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.7s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       15.6s  tests=3165 failures=0 bytes=36055800\n\nPASS: 8 stage(s) in 28.1 s\nsummary: results/ladder/20261204T214137Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 28.137,
+   "first_failure": null,
+   "loadavg": [
+    1.21,
+    1.21,
+    0.63
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.747,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.31,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.528,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.758,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.858,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.747,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.556,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.627,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36055800
+     }
+    }
+   ]
+  },
+  {
+   "run": 12,
+   "rc": 0,
+   "host_wall_s": 26.6,
+   "dir": "results/ladder/20261204T214205Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        1.2s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.4s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.5s  banners_seen=8 banners_required=6\n4     linux       PASS       13.2s  tests=3165 failures=0 bytes=36223904\n\nPASS: 8 stage(s) in 26.4 s\nsummary: results/ladder/20261204T214205Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 26.364,
+   "first_failure": null,
+   "loadavg": [
+    1.61,
+    1.32,
+    0.68
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 1.212,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.41,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.541,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.759,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.904,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.753,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.543,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 13.236,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36223904
+     }
+    }
+   ]
+  },
+  {
+   "run": 13,
+   "rc": 0,
+   "host_wall_s": 28.1,
+   "dir": "results/ladder/20261204T214232Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.6s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       15.4s  tests=3165 failures=0 bytes=35655832\n\nPASS: 8 stage(s) in 28.0 s\nsummary: results/ladder/20261204T214232Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 28.023,
+   "first_failure": null,
+   "loadavg": [
+    1.27,
+    1.26,
+    0.68
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.755,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.32,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.562,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.8,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.889,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.757,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.569,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.365,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 35655832
+     }
+    }
+   ]
+  },
+  {
+   "run": 14,
+   "rc": 0,
+   "host_wall_s": 26.5,
+   "dir": "results/ladder/20261204T214300Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.7s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       13.6s  tests=3165 failures=0 bytes=35996248\n\nPASS: 8 stage(s) in 26.4 s\nsummary: results/ladder/20261204T214300Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 26.414,
+   "first_failure": null,
+   "loadavg": [
+    1.22,
+    1.25,
+    0.7
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.754,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.314,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.705,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.777,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.883,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.748,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.597,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 13.629,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 35996248
+     }
+    }
+   ]
+  },
+  {
+   "run": 15,
+   "rc": 0,
+   "host_wall_s": 26.1,
+   "dir": "results/ladder/20261204T214326Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.9s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        3.2s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       12.8s  tests=3165 failures=0 bytes=36066552\n\nPASS: 8 stage(s) in 26.0 s\nsummary: results/ladder/20261204T214326Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 25.969,
+   "first_failure": null,
+   "loadavg": [
+    1.3,
+    1.26,
+    0.72
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.916,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.325,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.549,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.773,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 3.176,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.812,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.567,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 12.845,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36066552
+     }
+    }
+   ]
+  },
+  {
+   "run": 16,
+   "rc": 0,
+   "host_wall_s": 28.3,
+   "dir": "results/ladder/20261204T214352Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.7s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.7s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        2.0s  passed=32 failed=0 run=32\n3     boot        PASS        2.8s  banners_seen=8 banners_required=6\n4     linux       PASS       15.2s  tests=3165 failures=0 bytes=36166904\n\nPASS: 8 stage(s) in 28.2 s\nsummary: results/ladder/20261204T214352Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 28.243,
+   "first_failure": null,
+   "loadavg": [
+    1.07,
+    1.21,
+    0.72
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.746,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.325,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.526,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.746,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.89,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 2.006,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.827,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.171,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36166904
+     }
+    }
+   ]
+  },
+  {
+   "run": 17,
+   "rc": 0,
+   "host_wall_s": 28.1,
+   "dir": "results/ladder/20261204T214421Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.7s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.6s  banners_seen=8 banners_required=6\n4     linux       PASS       15.4s  tests=3165 failures=0 bytes=36451544\n\nPASS: 8 stage(s) in 28.0 s\nsummary: results/ladder/20261204T214421Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 27.981,
+   "first_failure": null,
+   "loadavg": [
+    1.04,
+    1.19,
+    0.73
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.748,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.311,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.497,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.75,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.925,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.739,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.645,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.361,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36451544
+     }
+    }
+   ]
+  },
+  {
+   "run": 18,
+   "rc": 0,
+   "host_wall_s": 28.3,
+   "dir": "results/ladder/20261204T214449Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.7s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.9s  banners_seen=8 banners_required=6\n4     linux       PASS       15.3s  tests=3165 failures=0 bytes=36027784\n\nPASS: 8 stage(s) in 28.2 s\nsummary: results/ladder/20261204T214449Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 28.178,
+   "first_failure": null,
+   "loadavg": [
+    1.36,
+    1.25,
+    0.76
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.741,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.31,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.537,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.752,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.877,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.754,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.918,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.282,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36027784
+     }
+    }
+   ]
+  },
+  {
+   "run": 19,
+   "rc": 0,
+   "host_wall_s": 27.7,
+   "dir": "results/ladder/20261204T214517Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.8s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.5s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.7s  passed=32 failed=0 run=32\n3     boot        PASS        2.5s  banners_seen=8 banners_required=6\n4     linux       PASS       15.1s  tests=3165 failures=0 bytes=36159112\n\nPASS: 8 stage(s) in 27.6 s\nsummary: results/ladder/20261204T214517Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 27.631,
+   "first_failure": null,
+   "loadavg": [
+    1.29,
+    1.24,
+    0.78
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.753,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.306,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.523,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.755,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.921,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.743,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.521,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.102,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36159112
+     }
+    }
+   ]
+  },
+  {
+   "run": 20,
+   "rc": 0,
+   "host_wall_s": 28.6,
+   "dir": "results/ladder/20261204T214545Z",
+   "stdout_tail": "\nstep  stage       status      time  detail\n0     spec        PASS        0.7s  steps=3 passed=3 vectors=29\n1     smoke       PASS        0.3s  tests=2 passed=2 failed=0\n1b    qtest       PASS        3.6s  tests=18 passed=18 failed=0\n1b    models      PASS        0.8s  steps=2 passed=2 ctest_tests=69 ctest_failed=0\n1b    crosscheck  PASS        2.9s  vectors=29 clean=29 divergences=0\n2     baremetal   PASS        1.8s  passed=32 failed=0 run=32\n3     boot        PASS        2.5s  banners_seen=8 banners_required=6\n4     linux       PASS       15.9s  tests=3165 failures=0 bytes=36007192\n\nPASS: 8 stage(s) in 28.5 s\nsummary: results/ladder/20261204T214545Z/summary.json\n",
+   "status": "pass",
+   "duration_s": 28.502,
+   "first_failure": null,
+   "loadavg": [
+    1.42,
+    1.28,
+    0.81
+   ],
+   "stages": [
+    {
+     "stage": "spec",
+     "status": "pass",
+     "duration_s": 0.739,
+     "reason": "",
+     "counts": {
+      "steps": 3,
+      "passed": 3,
+      "vectors": 29
+     }
+    },
+    {
+     "stage": "smoke",
+     "status": "pass",
+     "duration_s": 0.312,
+     "reason": "",
+     "counts": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "qtest",
+     "status": "pass",
+     "duration_s": 3.629,
+     "reason": "",
+     "counts": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+     }
+    },
+    {
+     "stage": "models",
+     "status": "pass",
+     "duration_s": 0.754,
+     "reason": "",
+     "counts": {
+      "steps": 2,
+      "passed": 2,
+      "ctest_tests": 69,
+      "ctest_failed": 0
+     }
+    },
+    {
+     "stage": "crosscheck",
+     "status": "pass",
+     "duration_s": 2.92,
+     "reason": "",
+     "counts": {
+      "vectors": 29,
+      "clean": 29,
+      "divergences": 0
+     }
+    },
+    {
+     "stage": "baremetal",
+     "status": "pass",
+     "duration_s": 1.768,
+     "reason": "",
+     "counts": {
+      "passed": 32,
+      "failed": 0,
+      "run": 32
+     }
+    },
+    {
+     "stage": "boot",
+     "status": "pass",
+     "duration_s": 2.502,
+     "reason": "",
+     "counts": {
+      "banners_seen": 8,
+      "banners_required": 6
+     }
+    },
+    {
+     "stage": "linux",
+     "status": "pass",
+     "duration_s": 15.872,
+     "reason": "",
+     "counts": {
+      "tests": 3165,
+      "failures": 0,
+      "bytes": 36007192
+     }
+    }
+   ]
+  }
+ ],
+ "passed_end_to_end": 19,
+ "aggregate": [
+  {
+   "stage": "spec",
+   "runs": 20,
+   "ran": 20,
+   "passed": 20,
+   "pass_rate": 1.0,
+   "mean_s": 0.82,
+   "min_s": 0.74,
+   "max_s": 1.3
+  },
+  {
+   "stage": "smoke",
+   "runs": 20,
+   "ran": 20,
+   "passed": 20,
+   "pass_rate": 1.0,
+   "mean_s": 0.33,
+   "min_s": 0.31,
+   "max_s": 0.54
+  },
+  {
+   "stage": "qtest",
+   "runs": 20,
+   "ran": 20,
+   "passed": 20,
+   "pass_rate": 1.0,
+   "mean_s": 3.56,
+   "min_s": 3.46,
+   "max_s": 3.94
+  },
+  {
+   "stage": "models",
+   "runs": 20,
+   "ran": 20,
+   "passed": 20,
+   "pass_rate": 1.0,
+   "mean_s": 0.85,
+   "min_s": 0.75,
+   "max_s": 2.29
+  },
+  {
+   "stage": "crosscheck",
+   "runs": 20,
+   "ran": 20,
+   "passed": 20,
+   "pass_rate": 1.0,
+   "mean_s": 3.0,
+   "min_s": 2.8,
+   "max_s": 4.56
+  },
+  {
+   "stage": "baremetal",
+   "runs": 20,
+   "ran": 20,
+   "passed": 19,
+   "pass_rate": 0.95,
+   "mean_s": 1.78,
+   "min_s": 1.67,
+   "max_s": 2.03
+  },
+  {
+   "stage": "boot",
+   "runs": 20,
+   "ran": 19,
+   "passed": 19,
+   "pass_rate": 0.95,
+   "mean_s": 2.59,
+   "min_s": 2.43,
+   "max_s": 2.92
+  },
+  {
+   "stage": "linux",
+   "runs": 20,
+   "ran": 19,
+   "passed": 19,
+   "pass_rate": 0.95,
+   "mean_s": 14.73,
+   "min_s": 12.85,
+   "max_s": 15.87
+  }
+ ],
+ "report_markdown": "### Aggregate over 20 runs: 19/20 passed end to end\n\n| Stage | Runs | Passed | Pass rate | Mean (s) | Min (s) | Max (s) |\n|---|---|---|---|---|---|---|\n| spec | 20 | 20 | 100% | 0.8 | 0.7 | 1.3 |\n| smoke | 20 | 20 | 100% | 0.3 | 0.3 | 0.5 |\n| qtest | 20 | 20 | 100% | 3.6 | 3.5 | 3.9 |\n| models | 20 | 20 | 100% | 0.8 | 0.8 | 2.3 |\n| crosscheck | 20 | 20 | 100% | 3.0 | 2.8 | 4.6 |\n| baremetal | 20 | 19 | 95% | 1.8 | 1.7 | 2.0 |\n| boot | 20 | 19 | 95% | 2.6 | 2.4 | 2.9 |\n| linux | 20 | 19 | 95% | 14.7 | 12.8 | 15.9 |\n",
+ "report_rc": 0
+}

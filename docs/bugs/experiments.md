@@ -89,3 +89,10 @@ are recorded here with their evidence; nothing was changed outside `experiments/
 - **The first full experiment-2 run on the build host was discarded:** the SystemC binary was
   rebuilt (sc-at arbitration fix, systemc.md S5) while it ran, so its rows came from two
   binaries. The published run started after the rebuild.
+- **Root cause (confirmed in the code):** `expect()` matches on the console buffer including a
+  partial last line, while `run.lines` only holds completed lines. The verdict is the last
+  thing the guest prints before powering off, so its line could still be partial when the
+  timeline was built.
+- **Fix:** `stage_baremetal` and `stage_boot` rebuild the timeline after `run.stop()`, which
+  drains the reader and flushes the partial line. 20 more consecutive ladders then passed
+  20/20 (RESULTS.md section 4, third series).

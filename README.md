@@ -140,6 +140,14 @@ Experiment results are in [RESULTS.md](RESULTS.md).
 
 <!-- RESULTS-SUMMARY -->
 
+| # | Question | Headline | Host |
+|---|---|---|---|
+| 1 | Do the five models agree? | 2529 vectors x 5 models: 0 divergences (first run: 2 qemu-only memory divergences -> [X1](docs/bugs/experiments.md), fixed as qemu.md Q5 -> re-run clean); 10,029 vectors x 4 models: 0 divergences; coverage 97/97 bins. The cross-check found 12 real problems while the project was built | build host; Mac |
+| 2 | What does speed cost in accuracy? | sc-lt is 15x faster than rtl on the large uncontended copy at 0 cycles error; on 4 contended channels every reference-timing model (spec-py, qemu, sc-lt) finishes 75.0% early, sc-at matches rtl to 0 cycles at 10.9x rtl's speed | build host |
+| 3 | Does adding channels raise throughput? | No: one channel already keeps the shared bus 97.3-99.99% busy; 1 -> 4 channels adds 0.01-2.74%. Burst length and latency decide throughput (23.5 to 374.7 MB/s); sc-at matched rtl on all 500 channel completions, exactly | Mac (simulated time) |
+| 4 | Is the bring-up ladder reliable, and does it localize faults? | 20/20 ladders end to end on the final tree (27.5 s each on average, 25.5 to 31.5 s). Two earlier series were 19/20 each, and each failure was a real tooling bug the experiment found and that was then fixed: a stage-4 abort-test race ([X3](docs/bugs/experiments.md) -> driver.md D7) and a harness false failure in `baremetal` ([X4](docs/bugs/experiments.md)). 6/6 planted model bugs caught by qtest in 1.9-2.8 s; 3/3 device-fault storms caught by bare metal in 64.5-80.0 s | build host |
+| 5 | Does real software run cleanly on the platform? | 15,825 dmatest tests on the normal and debug (KASAN, DMA-API debug, lockdep) kernels: 0 failures, 0 splats, 24/24 mid-copy aborts correct; under fault injection 854 of 3031 tests fail, each matched by one driver error. Boot to shell: 2732 ms median of 5 (host clock) | build host |
+
 ## Bugs this found
 
 The full log is [docs/BUGS.md](docs/BUGS.md). Some of the more instructive entries:
